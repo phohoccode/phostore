@@ -1,35 +1,22 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import {
-  X,
-  Save,
-  AlertTriangle,
-  Info,
-  Calendar,
-  Layers,
-  Lock,
-  Globe,
-  Tag,
-  Package,
-  FolderTree,
-  AlertCircle,
-  Search,
-  Check,
-  Copy,
-  Users,
-} from 'lucide-react';
+import { X, Save, AlertTriangle, Lock, Copy } from 'lucide-react';
 import { Portal } from '@/components/Portal';
 import { useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
-import { SettingSwitch } from '@/components/SettingSwitch';
 import type { AdminDiscountCode } from '@sumistore/contracts';
-import { formatVnd } from '@/lib/checkout-client';
 import { StatusBadge } from '@/components/Badge';
 import { useDiscountCatalogPicker } from '@/lib/use-discount-catalog-picker';
 import { useDiscountForm } from '@/lib/use-discount-form';
+import {
+  DiscountLimitsSection,
+  DiscountRulesSection,
+  DiscountScheduleSection,
+  DiscountScopeSection,
+} from './discount-form-sections';
 
 interface DiscountFormDrawerProps {
   isOpen: boolean;
@@ -47,7 +34,6 @@ export function DiscountFormDrawer({
   const dataProvider = useAdminDataProvider();
   const notifications = useNotifications();
   const copy = useAdminClipboard();
-
   const [copiedId, setCopiedId] = useState(false);
 
   useScrollLock(isOpen);
@@ -60,43 +46,10 @@ export function DiscountFormDrawer({
     onClose,
     onSuccess,
   });
-  const {
-    code,
-    setCode,
-    discountType,
-    setDiscountType,
-    discountValue,
-    setDiscountValue,
-    maxDiscountVnd,
-    setMaxDiscountVnd,
-    minOrderVnd,
-    setMinOrderVnd,
-    startsAt,
-    setStartsAt,
-    expiresAt,
-    setExpiresAt,
-    isActive,
-    setIsActive,
-    visibility,
-    setVisibility,
-    scope,
-    setScope,
-    scopeIds,
-    setScopeIds,
-    totalUsageLimit,
-    setTotalUsageLimit,
-    perCustomerLimit,
-    setPerCustomerLimit,
-    errors,
-    isSubmitting,
-    conflictError,
-    isEditing,
-    isRulesLocked,
-    handleSubmit,
-  } = form;
 
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogPage, setCatalogPage] = useState(1);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -104,9 +57,10 @@ export function DiscountFormDrawer({
     if (isOpen) window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
   useEffect(() => {
     setCatalogPage(1);
-  }, [catalogSearch, scope]);
+  }, [catalogSearch, form.scope]);
 
   const {
     products: productsList,
@@ -117,24 +71,24 @@ export function DiscountFormDrawer({
     error: catalogError,
   } = useDiscountCatalogPicker({
     isOpen,
-    scope,
+    scope: form.scope,
     search: catalogSearch,
     page: catalogPage,
-    selectedIds: scope === 'PRODUCTS' ? scopeIds : [],
+    selectedIds: form.scope === 'PRODUCTS' ? form.scopeIds : [],
     dataProvider,
   });
 
   const handleCopyId = async () => {
-    if (initialData?.id) {
-      if (await copy(initialData.id)) {
-        setCopiedId(true);
-        setTimeout(() => setCopiedId(false), 2000);
-      }
+    if (initialData?.id && (await copy(initialData.id))) {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
     }
   };
 
   const toggleScopeId = (id: string) => {
-    setScopeIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+    form.setScopeIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
   };
 
   if (!isOpen) return null;
@@ -147,7 +101,6 @@ export function DiscountFormDrawer({
         aria-modal="true"
         aria-label={initialData ? 'Chỉnh sửa mã giảm giá' : 'Tạo mã giảm giá mới'}
       >
-        {/* Backdrop */}
         <div
           role="presentation"
           className="absolute inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs dark:backdrop-blur-sm animate-dialog-backdrop cursor-pointer"
@@ -156,9 +109,7 @@ export function DiscountFormDrawer({
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
           <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
-            {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
-              {/* Mobile Drag Handle Indicator */}
               <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2.5 sm:hidden shrink-0" />
               <div className="flex items-center justify-between w-full">
                 <div>
@@ -208,25 +159,22 @@ export function DiscountFormDrawer({
               </div>
             </div>
 
-            {/* Body */}
             <form
               id="discount-drawer-form"
-              onSubmit={handleSubmit}
+              onSubmit={form.handleSubmit}
               className="flex-1 overflow-y-auto p-5 space-y-5 bg-white dark:bg-slate-900"
             >
-              {/* Conflict Error Notice */}
-              {conflictError && (
+              {form.conflictError && (
                 <div className="p-3.5 rounded-none bg-rose-50/80 border-l-2 border-rose-500 text-rose-800 text-xs flex gap-2.5 items-start dark:bg-rose-950/60 dark:text-rose-200">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="flex-1 space-y-1">
                     <p className="font-bold">Xung đột phiên bản dữ liệu</p>
-                    <p className="leading-relaxed">{conflictError}</p>
+                    <p className="leading-relaxed">{form.conflictError}</p>
                   </div>
                 </div>
               )}
 
-              {/* Locked Rules Notice */}
-              {isRulesLocked && (
+              {form.isRulesLocked && (
                 <div className="p-3.5 rounded-none bg-sky-50/80 border-l-2 border-sky-500 text-sky-800 text-xs flex gap-2.5 items-start dark:bg-sky-950/60 dark:text-sky-200">
                   <Lock className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <div className="flex-1 space-y-1">
@@ -241,585 +189,69 @@ export function DiscountFormDrawer({
                 </div>
               )}
 
-              {/* SECTION 1: THÔNG TIN MÃ & MỨC GIẢM */}
-              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Tag className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  Thông tin mã & Mức giảm
-                </h4>
+              <DiscountRulesSection
+                code={form.code}
+                setCode={form.setCode}
+                discountType={form.discountType}
+                setDiscountType={form.setDiscountType}
+                discountValue={form.discountValue}
+                setDiscountValue={form.setDiscountValue}
+                maxDiscountVnd={form.maxDiscountVnd}
+                setMaxDiscountVnd={form.setMaxDiscountVnd}
+                errors={form.errors}
+                isRulesLocked={form.isRulesLocked}
+              />
 
-                {/* Mã giảm giá */}
-                <div className="space-y-1">
-                  <label
-                    htmlFor="discount-code"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                  >
-                    Mã giảm giá <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    id="discount-code"
-                    type="text"
-                    disabled={isRulesLocked}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="VD: PHOSTORE10, TET2026, VIPDISCOUNT"
-                    aria-invalid={!!errors.code}
-                    className={`form-field w-full px-3 text-xs font-mono uppercase bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 transition-colors ${
-                      errors.code
-                        ? 'border-rose-400'
-                        : 'border-slate-200 dark:border-slate-700'
-                    } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                  />
-                  {errors.code && <p className="text-[11px] text-rose-600">{errors.code}</p>}
-                  <p className="text-[11px] text-slate-400">
-                    Từ 3 đến 32 ký tự, viết hoa không dấu (A-Z, 0-9, _, -)
-                  </p>
-                </div>
+              <DiscountScheduleSection
+                startsAt={form.startsAt}
+                setStartsAt={form.setStartsAt}
+                expiresAt={form.expiresAt}
+                setExpiresAt={form.setExpiresAt}
+                visibility={form.visibility}
+                setVisibility={form.setVisibility}
+                isActive={form.isActive}
+                setIsActive={form.setIsActive}
+                errors={form.errors}
+                isRulesLocked={form.isRulesLocked}
+              />
 
-                {/* Hình thức giảm & Mức giảm */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Hình thức giảm <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        disabled={isRulesLocked}
-                        onClick={() => setDiscountType('PERCENT')}
-                        className={`control px-3 text-xs font-medium border text-center transition justify-center ${
-                          discountType === 'PERCENT'
-                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
-                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
-                        } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                      >
-                        Phần trăm (%)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isRulesLocked}
-                        onClick={() => {
-                          setDiscountType('FIXED_VND');
-                          setMaxDiscountVnd('');
-                        }}
-                        className={`control px-3 text-xs font-medium border text-center transition justify-center ${
-                          discountType === 'FIXED_VND'
-                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
-                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
-                        } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                      >
-                        Số tiền (VNĐ)
-                      </button>
-                    </div>
-                  </div>
+              <DiscountScopeSection
+                scope={form.scope}
+                setScope={form.setScope}
+                scopeIds={form.scopeIds}
+                setScopeIds={form.setScopeIds}
+                toggleScopeId={toggleScopeId}
+                catalogSearch={catalogSearch}
+                setCatalogSearch={setCatalogSearch}
+                catalogPage={catalogPage}
+                setCatalogPage={setCatalogPage}
+                productsList={productsList}
+                categoriesList={categoriesList}
+                totalProducts={totalProducts}
+                catalogPageSize={catalogPageSize}
+                isLoadingCatalog={isLoadingCatalog}
+                catalogError={catalogError}
+                errors={form.errors}
+                isRulesLocked={form.isRulesLocked}
+              />
 
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="discount-value"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      {discountType === 'PERCENT' ? 'Tỷ lệ giảm (%)' : 'Số tiền giảm (VNĐ)'}{' '}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="discount-value"
-                      type="number"
-                      disabled={isRulesLocked}
-                      value={discountValue}
-                      onChange={(e) => setDiscountValue(Number(e.target.value))}
-                      min={1}
-                      max={discountType === 'PERCENT' ? 100 : undefined}
-                      aria-invalid={!!errors.discountValue}
-                      className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 transition-colors ${
-                        errors.discountValue
-                          ? 'border-rose-400'
-                          : 'border-slate-200 dark:border-slate-700'
-                      } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                    />
-                    {errors.discountValue && (
-                      <p className="text-[11px] text-rose-600">{errors.discountValue}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Giảm tối đa (nếu % ) */}
-                {discountType === 'PERCENT' && (
-                  <div className="space-y-1 pt-1">
-                    <label
-                      htmlFor="max-discount-vnd"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Giảm tối đa (VNĐ){' '}
-                      <span className="text-slate-400 font-normal">(tùy chọn)</span>
-                    </label>
-                    <input
-                      id="max-discount-vnd"
-                      type="number"
-                      disabled={isRulesLocked}
-                      value={maxDiscountVnd}
-                      onChange={(e) => setMaxDiscountVnd(e.target.value)}
-                      placeholder="Không giới hạn mức trần"
-                      aria-invalid={!!errors.maxDiscountVnd}
-                      className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 transition-colors ${
-                        errors.maxDiscountVnd
-                          ? 'border-rose-400'
-                          : 'border-slate-200 dark:border-slate-700'
-                      } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                    />
-                    {errors.maxDiscountVnd && (
-                      <p className="text-[11px] text-rose-600">{errors.maxDiscountVnd}</p>
-                    )}
-                    <p className="text-[11px] text-slate-400">
-                      Khống chế số tiền chiết khấu tối đa khi giảm theo tỷ lệ phần trăm
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* SECTION 2: THỜI HẠN & HIỂN THỊ */}
-              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  Thời gian hiệu lực & Hiển thị
-                </h4>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="starts-at"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Thời gian bắt đầu <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="starts-at"
-                      type="datetime-local"
-                      disabled={isRulesLocked}
-                      value={startsAt}
-                      onChange={(e) => setStartsAt(e.target.value)}
-                      aria-invalid={!!errors.startsAt}
-                      className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 transition-colors ${
-                        errors.startsAt
-                          ? 'border-rose-400'
-                          : 'border-slate-200 dark:border-slate-700'
-                      } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                    />
-                    {errors.startsAt && (
-                      <p className="text-[11px] text-rose-600">{errors.startsAt}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="expires-at"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Thời gian kết thúc{' '}
-                      <span className="text-slate-400 font-normal">(tùy chọn)</span>
-                    </label>
-                    <input
-                      id="expires-at"
-                      type="datetime-local"
-                      disabled={isRulesLocked}
-                      value={expiresAt}
-                      onChange={(e) => setExpiresAt(e.target.value)}
-                      aria-invalid={!!errors.expiresAt}
-                      className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 transition-colors ${
-                        errors.expiresAt
-                          ? 'border-rose-400'
-                          : 'border-slate-200 dark:border-slate-700'
-                      } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                    />
-                    {errors.expiresAt && (
-                      <p className="text-[11px] text-rose-600">{errors.expiresAt}</p>
-                    )}
-                    <p className="text-[11px] text-slate-400">
-                      Để trống nếu mã có hiệu lực dài hạn
-                    </p>
-                  </div>
-                </div>
-
-                {/* Chế độ hiển thị */}
-                <div className="space-y-1.5 pt-1">
-                  <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Chế độ hiển thị
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <label
-                      className={`flex items-start gap-2.5 p-3 rounded-none border cursor-pointer transition ${
-                        visibility === 'PRIVATE'
-                          ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40'
-                          : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="visibility"
-                        value="PRIVATE"
-                        checked={visibility === 'PRIVATE'}
-                        onChange={() => setVisibility('PRIVATE')}
-                        className="form-choice mt-0.5"
-                      />
-                      <div>
-                        <div className="flex items-center gap-1.5 font-semibold text-xs text-slate-800 dark:text-slate-200">
-                          <Lock className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Riêng tư (Mặc định)</span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Không hiện công khai. Chỉ khách hàng được gửi mã mới có thể áp dụng.
-                        </p>
-                      </div>
-                    </label>
-
-                    <label
-                      className={`flex items-start gap-2.5 p-3 rounded-none border cursor-pointer transition ${
-                        visibility === 'PUBLIC'
-                          ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/40'
-                          : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="visibility"
-                        value="PUBLIC"
-                        checked={visibility === 'PUBLIC'}
-                        onChange={() => setVisibility('PUBLIC')}
-                        className="form-choice mt-0.5"
-                      />
-                      <div>
-                        <div className="flex items-center gap-1.5 font-semibold text-xs text-indigo-800 dark:text-indigo-300">
-                          <Globe className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>Công khai</span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Xuất hiện trong danh sách “Ưu đãi hiện có” tại trang thanh toán của khách.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Trạng thái kích hoạt toggle */}
-                <div className="flex items-center justify-between p-3 rounded-none border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30">
-                  <div>
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                      Kích hoạt sử dụng
-                    </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {isActive
-                        ? 'Mã đang bật và sẵn sàng nhận lượt áp dụng'
-                        : 'Mã đang tạm tắt. Khách hàng không thể áp dụng mã này'}
-                    </span>
-                  </div>
-                  <SettingSwitch
-                    checked={isActive}
-                    onChange={() => setIsActive((current) => !current)}
-                    label="Bật tắt mã giảm giá"
-                    disabled={isRulesLocked}
-                  />
-                </div>
-              </div>
-
-              {/* SECTION 3: PHẠM VI ÁP DỤNG */}
-              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Layers className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  Phạm vi áp dụng
-                </h4>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    disabled={isRulesLocked}
-                    onClick={() => {
-                      setScope('ALL');
-                      setScopeIds([]);
-                    }}
-                    className={`py-2 px-2.5 text-xs font-medium rounded-none border text-center transition flex flex-col items-center gap-1 ${
-                      scope === 'ALL'
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
-                    } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    <Layers className="w-4 h-4" />
-                    <span>Toàn bộ shop</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isRulesLocked}
-                    onClick={() => setScope('PRODUCTS')}
-                    className={`py-2 px-2.5 text-xs font-medium rounded-none border text-center transition flex flex-col items-center gap-1 ${
-                      scope === 'PRODUCTS'
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
-                    } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    <Package className="w-4 h-4" />
-                    <span>Theo sản phẩm</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isRulesLocked}
-                    onClick={() => setScope('CATEGORIES')}
-                    className={`py-2 px-2.5 text-xs font-medium rounded-none border text-center transition flex flex-col items-center gap-1 ${
-                      scope === 'CATEGORIES'
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
-                    } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    <FolderTree className="w-4 h-4" />
-                    <span>Theo danh mục</span>
-                  </button>
-                </div>
-
-                {/* Scope Picker with Search */}
-                {scope !== 'ALL' && (
-                  <div className="p-3.5 rounded-none border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {scope === 'PRODUCTS' ? 'Chọn sản phẩm' : 'Chọn danh mục'} (
-                        {scopeIds.length} đã chọn)
-                      </span>
-                      {scopeIds.length > 0 && !isRulesLocked && (
-                        <button
-                          type="button"
-                          onClick={() => setScopeIds([])}
-                          className="control-text text-[11px] text-rose-500 hover:underline justify-center"
-                        >
-                          Bỏ chọn tất cả
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                      <input
-                        type="text"
-                        value={catalogSearch}
-                        onChange={(e) => setCatalogSearch(e.target.value)}
-                        placeholder={
-                          scope === 'PRODUCTS' ? 'Tìm kiếm tên sản phẩm...' : 'Tìm kiếm danh mục...'
-                        }
-                        className="form-field w-full pl-8 pr-3 text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-
-                    {isLoadingCatalog ? (
-                      <p className="text-xs text-slate-400 py-3 text-center">
-                        Đang tải danh mục...
-                      </p>
-                    ) : catalogError ? (
-                      <p className="text-xs text-rose-600 py-3 text-center">{catalogError}</p>
-                    ) : (
-                      <div className="max-h-44 overflow-y-auto space-y-1 divide-y divide-slate-100 dark:divide-slate-800/60">
-                        {scope === 'PRODUCTS' ? (
-                          productsList.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-2 text-center">
-                              Không tìm thấy sản phẩm nào
-                            </p>
-                          ) : (
-                            productsList.map((p) => {
-                              const checked = scopeIds.includes(p.id);
-                              return (
-                                <label
-                                  key={p.id}
-                                  className={`flex items-center justify-between py-1.5 px-2 rounded-none cursor-pointer text-xs ${
-                                    checked
-                                      ? 'bg-brand-50/60 dark:bg-brand-950/40 text-brand-900 dark:text-brand-200'
-                                      : 'hover:bg-slate-100/70 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
-                                  } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                                >
-                                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                                    <input
-                                      type="checkbox"
-                                      disabled={isRulesLocked}
-                                      checked={checked}
-                                      onChange={() => toggleScopeId(p.id)}
-                                      className="form-choice"
-                                    />
-                                    <span className="truncate font-medium">{p.title}</span>
-                                  </div>
-                                  <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
-                                    {p.salePriceVnd == null
-                                      ? 'Chưa định giá'
-                                      : formatVnd(p.salePriceVnd)}
-                                  </span>
-                                </label>
-                              );
-                            })
-                          )
-                        ) : categoriesList.length === 0 ? (
-                          <p className="text-xs text-slate-400 py-2 text-center">
-                            Không tìm thấy danh mục nào
-                          </p>
-                        ) : (
-                          categoriesList.map((c) => {
-                            const checked = scopeIds.includes(c.id);
-                            return (
-                              <label
-                                key={c.id}
-                                className={`flex items-center justify-between py-1.5 px-2 rounded-none cursor-pointer text-xs ${
-                                  checked
-                                    ? 'bg-brand-50/60 dark:bg-brand-950/40 text-brand-900 dark:text-brand-200'
-                                    : 'hover:bg-slate-100/70 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
-                                } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                              >
-                                <div className="flex items-center gap-2 min-w-0 pr-2">
-                                  <input
-                                    type="checkbox"
-                                    disabled={isRulesLocked}
-                                    checked={checked}
-                                    onChange={() => toggleScopeId(c.id)}
-                                    className="form-choice"
-                                  />
-                                  <span className="truncate font-medium">{c.name}</span>
-                                </div>
-                                <span className="text-[11px] text-slate-400 shrink-0">
-                                  {c.productCount} sản phẩm
-                                </span>
-                              </label>
-                            );
-                          })
-                        )}
-                      </div>
-                    )}
-
-                    {scope === 'PRODUCTS' && totalProducts > catalogPageSize && (
-                      <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
-                        <span>
-                          Trang {catalogPage} / {Math.ceil(totalProducts / catalogPageSize)}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={catalogPage <= 1 || isLoadingCatalog}
-                            onClick={() => setCatalogPage((current) => Math.max(1, current - 1))}
-                            className="control-compact border border-slate-200 px-2 hover:bg-white disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800 justify-center"
-                          >
-                            Trước
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              catalogPage >= Math.ceil(totalProducts / catalogPageSize) ||
-                              isLoadingCatalog
-                            }
-                            onClick={() => setCatalogPage((current) => current + 1)}
-                            className="control-compact border border-slate-200 px-2 hover:bg-white disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800 justify-center"
-                          >
-                            Sau
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {errors.scopeIds && (
-                      <p className="text-[11px] text-rose-600 pt-0.5">{errors.scopeIds}</p>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* SECTION 4: GIỚI HẠN SỬ DỤNG & ĐIỀU KIỆN ĐƠN */}
-              <div className="space-y-3.5">
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  Hạn ngạch & Đơn tối thiểu
-                </h4>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="min-order-vnd"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                  >
-                    Giá trị đơn hàng tối thiểu (VNĐ)
-                  </label>
-                  <input
-                    id="min-order-vnd"
-                    type="number"
-                    disabled={isRulesLocked}
-                    value={minOrderVnd}
-                    onChange={(e) => setMinOrderVnd(Number(e.target.value))}
-                    min={0}
-                    aria-invalid={!!errors.minOrderVnd}
-                    className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 transition-colors ${
-                      errors.minOrderVnd
-                        ? 'border-rose-400'
-                        : 'border-slate-200 dark:border-slate-700'
-                    } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                  />
-                  {errors.minOrderVnd && (
-                    <p className="text-[11px] text-rose-600">{errors.minOrderVnd}</p>
-                  )}
-                  <p className="text-[11px] text-slate-400">
-                    0 ₫ = không ràng buộc giá trị tối thiểu
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="total-usage-limit"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Tổng lượt dùng toàn hệ thống
-                    </label>
-                    <input
-                      id="total-usage-limit"
-                      type="number"
-                      disabled={isRulesLocked}
-                      value={totalUsageLimit}
-                      onChange={(e) => setTotalUsageLimit(e.target.value)}
-                      placeholder="Không giới hạn"
-                      min={1}
-                      aria-invalid={!!errors.totalUsageLimit}
-                      className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 transition-colors ${
-                        errors.totalUsageLimit
-                          ? 'border-rose-400'
-                          : 'border-slate-200 dark:border-slate-700'
-                      } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                    />
-                    {errors.totalUsageLimit && (
-                      <p className="text-[11px] text-rose-600">{errors.totalUsageLimit}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="per-customer-limit"
-                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Lượt dùng mỗi khách hàng
-                    </label>
-                    <input
-                      id="per-customer-limit"
-                      type="number"
-                      disabled={isRulesLocked}
-                      value={perCustomerLimit}
-                      onChange={(e) => setPerCustomerLimit(e.target.value)}
-                      placeholder="Không giới hạn"
-                      min={1}
-                      aria-invalid={!!errors.perCustomerLimit}
-                      className={`form-field w-full px-3 text-xs bg-slate-50 dark:bg-slate-800 border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 transition-colors ${
-                        errors.perCustomerLimit
-                          ? 'border-rose-400'
-                          : 'border-slate-200 dark:border-slate-700'
-                      } ${isRulesLocked ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-800/40' : ''}`}
-                    />
-                    {errors.perCustomerLimit && (
-                      <p className="text-[11px] text-rose-600">{errors.perCustomerLimit}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <DiscountLimitsSection
+                minOrderVnd={form.minOrderVnd}
+                setMinOrderVnd={form.setMinOrderVnd}
+                totalUsageLimit={form.totalUsageLimit}
+                setTotalUsageLimit={form.setTotalUsageLimit}
+                perCustomerLimit={form.perCustomerLimit}
+                setPerCustomerLimit={form.setPerCustomerLimit}
+                errors={form.errors}
+                isRulesLocked={form.isRulesLocked}
+              />
             </form>
 
-            {/* Footer */}
             <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                disabled={isSubmitting}
+                disabled={form.isSubmitting}
                 className="control px-4 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors justify-center"
               >
                 Hủy
@@ -829,12 +261,16 @@ export function DiscountFormDrawer({
                 <button
                   type="submit"
                   form="discount-drawer-form"
-                  disabled={isSubmitting}
+                  disabled={form.isSubmitting}
                   className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>
-                    {isSubmitting ? 'Đang lưu...' : isEditing ? 'Cập nhật mã' : 'Tạo mã mới'}
+                    {form.isSubmitting
+                      ? 'Đang lưu...'
+                      : form.isEditing
+                        ? 'Cập nhật mã'
+                        : 'Tạo mã mới'}
                   </span>
                 </button>
               </div>

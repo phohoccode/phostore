@@ -2,50 +2,31 @@
 
 import { CheckoutFormSkeleton } from './checkout-skeletons';
 
-import React, { useEffect, useState, useCallback, useId } from 'react';
+import React, { useEffect, useId } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  CreditCard,
-  ShieldCheck,
-  Zap,
-  Lock,
-  ArrowRight,
-  ArrowLeft,
-  AlertCircle,
-  RefreshCw,
-  LogIn,
-  CheckCircle2,
-  Package,
-  QrCode,
-  Wallet,
-  PlusCircle,
-  User,
-  ShoppingBag,
-  Clock,
-} from 'lucide-react';
+import { ShieldCheck, AlertCircle, Package, User, Clock } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
-import { createCheckout, formatVnd, formatCheckoutError } from '@/lib/checkout-client';
-import { buildCartQuoteItems } from '@/lib/checkout-client';
-import { useCheckoutQuote } from '@/lib/use-checkout-quote';
-import { checkoutPaymentCache } from '@/lib/query-cache';
+import { formatVnd } from '@/lib/checkout-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useNotifications } from '@/lib/notifications';
-import { CheckoutCouponSection } from './checkout-coupon-section';
+import { useCheckoutSubmit } from '@/lib/use-checkout-submit';
 import { CategoryBadge, StatusBadge } from '@/components/Badge';
-import { SupplierBalanceNotice, isSupplierBalanceCode } from './supplier-balance-notice';
-import { fetchCustomerWallet } from '@/lib/customer-wallet-client';
+import { isSupplierBalanceCode } from './supplier-balance-notice';
+import {
+  CheckoutAuthGuard,
+  CheckoutEmptyCartGuard,
+  CheckoutMultiItemPicker,
+} from './checkout-guards';
+import { CheckoutPaymentMethodSection } from './checkout-payment-method-section';
+import { CheckoutSummarySidebar } from './checkout-summary-sidebar';
 
 const WalletTopupModal = dynamic(
   () => import('@/components/customer-wallet/wallet-topup-modal').then((m) => m.WalletTopupModal),
   { ssr: false },
 );
 
-type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
-
 export function CheckoutView() {
-  const router = useRouter();
   const formId = useId();
   const notifications = useNotifications();
   const {
@@ -55,37 +36,10 @@ export function CheckoutView() {
     setCheckoutQuoteSnapshot,
     setCheckoutPaymentToken,
     setCheckoutIdempotencyKey,
-    totalQuantity,
     isLoaded,
   } = useCart();
 
   const { session, isLoading: isSessionLoading } = useCustomerAuth();
-
-  // Keep the latest code without changing loadQuote's identity and
-  // retriggering the automatic quote effect on every apply/remove/failure.
-  const couponCode = React.useRef<string | null>(null);
-  const [couponError, setCouponError] = useState<string | null>(null);
-  const couponToastId = React.useRef<string | null>(null);
-  const submitToastId = React.useRef<string | null>(null);
-
-  useEffect(
-    () => () => {
-      if (couponToastId.current) notifications.dismiss(couponToastId.current);
-      if (submitToastId.current) notifications.dismiss(submitToastId.current);
-    },
-    [notifications],
-  );
-
-  const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitErrorCode, setSubmitErrorCode] = useState<string | null>(null);
-  const [submitErrorSupportUrl, setSubmitErrorSupportUrl] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'PAYOS_QR' | 'WALLET'>('PAYOS_QR');
-  const [walletBalance, setWalletBalance] = useState<number | null>(null);
-  const [isWalletLoading, setIsWalletLoading] = useState(false);
-  const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
-  const submitLock = React.useRef(false);
-
   const checkoutItem = checkoutDraft || (items.length === 1 ? items[0] : null);
 
   useEffect(() => {
@@ -94,363 +48,53 @@ export function CheckoutView() {
     }
   }, [isLoaded, items, checkoutDraft, selectItemForCheckout]);
 
-  const loadWalletBalance = useCallback(async () => {
-    if (!session?.authenticated) return;
-    setIsWalletLoading(true);
-    try {
-      const data = await fetchCustomerWallet();
-      setWalletBalance(data.availableBalanceVnd);
-    } catch {
-      // Wallet might not be enabled or user not logged in
-    } finally {
-      setIsWalletLoading(false);
-    }
-  }, [session?.authenticated]);
-
-  useEffect(() => {
-    loadWalletBalance();
-  }, [loadWalletBalance]);
-
   const {
+    couponError,
     quote,
     isQuoting,
     quoteError,
     quoteErrorCode,
     quoteErrorSupportUrl,
-    loadQuote,
-    cancel: cancelCheckoutQuote,
-  } = useCheckoutQuote({
-    onQuote: (nextQuote, discountCode) => {
-      if (nextQuote.appliedCode) couponCode.current = nextQuote.appliedCode.code;
-      else if (discountCode) couponCode.current = null;
-      const line = nextQuote.lines[0];
-      if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
-    },
-    onDiscountError: (formatted) => {
-      if (
-        formatted.code?.startsWith('DISCOUNT_') ||
-        formatted.code === 'DISCOUNTS_UNAVAILABLE' ||
-        formatted.code === 'MULTI_ITEM_DISCOUNT_UNSUPPORTED'
-      ) {
-        couponCode.current = null;
-      }
-      setCouponError(formatted.message);
-      if (couponToastId.current) notifications.dismiss(couponToastId.current);
-      couponToastId.current = notifications.notify({
-        kind: 'error',
-        title: 'Không thể áp dụng mã giảm giá',
-        description: formatted.message,
-      });
-    },
-  });
-
-  const handleApplyCoupon = (codeToApply: string) => {
-    setCouponError(null);
-    if (couponToastId.current) notifications.dismiss(couponToastId.current);
-    if (checkoutItem) {
-      void loadQuote([checkoutItem], { csrfToken: session?.csrfToken, discountCode: codeToApply });
-    }
-  };
-
-  const handleRemoveCoupon = () => {
-    couponCode.current = null;
-    setCouponError(null);
-    if (couponToastId.current) notifications.dismiss(couponToastId.current);
-    if (checkoutItem) {
-      void loadQuote([checkoutItem], { csrfToken: session?.csrfToken, discountCode: null });
-    }
-  };
-
-  useEffect(() => {
-    if (!isLoaded || isSessionLoading) return;
-
-    if (session?.authenticated && checkoutItem) {
-      void loadQuote([checkoutItem], {
-        csrfToken: session?.csrfToken,
-        discountCode: couponCode.current,
-      });
-    }
-    return cancelCheckoutQuote;
-  }, [
+    submitState,
+    submitError,
+    submitErrorCode,
+    submitErrorSupportUrl,
+    paymentMethod,
+    setPaymentMethod,
+    walletBalance,
+    isWalletLoading,
+    loadWalletBalance,
+    isTopupModalOpen,
+    setIsTopupModalOpen,
+    handleApplyCoupon,
+    handleRemoveCoupon,
+    handleCreateCheckout,
+    retryQuote,
+  } = useCheckoutSubmit({
     checkoutItem,
+    checkoutDraft,
     isLoaded,
-    session?.authenticated,
-    session?.csrfToken,
     isSessionLoading,
-    loadQuote,
-    cancelCheckoutQuote,
-  ]);
-
-  useEffect(() => {
-    if (!quote || !checkoutItem || submitState !== 'idle') return;
-    const timer = setTimeout(
-      () => {
-        void loadQuote([checkoutItem], {
-          csrfToken: session?.csrfToken,
-          discountCode: couponCode.current,
-        });
-      },
-      Math.max(1000, Date.parse(quote.expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [quote, checkoutItem, submitState, session?.csrfToken, loadQuote]);
-
-  // Handle single item selection if multi-SKU is present
-  const handleSelectSingleSKU = (productId: string) => {
-    selectItemForCheckout(productId);
-  };
-
-  // Submit checkout
-  const handleCreateCheckout = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (
-      submitLock.current ||
-      submitState !== 'idle' ||
-      !checkoutItem ||
-      !quote ||
-      !quote.quoteToken ||
-      quote.lines[0]?.productId !== checkoutItem.productId ||
-      quote.lines[0]?.quantity !== checkoutItem.quantity ||
-      Date.parse(quote.expiresAt) <= Date.now()
-    )
-      return;
-
-    if (paymentMethod === 'WALLET') {
-      if (!session?.authenticated) {
-        setSubmitError('Vui lòng đăng nhập tài khoản để sử dụng số dư trong ví.');
-        return;
-      }
-      if (walletBalance !== null && walletBalance < quote.totalVnd) {
-        setSubmitError(
-          `Số dư ví không đủ để thanh toán. Bạn còn thiếu ${formatVnd(quote.totalVnd - walletBalance)}.`,
-        );
-        return;
-      }
-    }
-
-    submitLock.current = true;
-
-    const targetItem = checkoutItem;
-    setSubmitState('creating');
-    if (submitToastId.current) notifications.dismiss(submitToastId.current);
-    setSubmitError(null);
-    setSubmitErrorCode(null);
-    setSubmitErrorSupportUrl(null);
-
-    try {
-      const randomSuffix = Math.random().toString(36).substring(2, 10);
-      const idempotencyKey =
-        checkoutDraft?.idempotencyKey ??
-        `ck_${Date.now()}_${targetItem.productId.substring(0, 8)}_${randomSuffix}`;
-      setCheckoutIdempotencyKey(idempotencyKey);
-      const purchaseInputs = buildCartQuoteItems([targetItem])[0]?.purchaseInputs;
-
-      const paymentView = await createCheckout(
-        {
-          productId: targetItem.productId,
-          quantity: targetItem.quantity,
-          idempotencyKey,
-          paymentMethod,
-          ...(quote.appliedCode ? { discountCode: quote.appliedCode.code } : {}),
-          ...(quote?.quoteToken ? { quoteToken: quote.quoteToken } : {}),
-          ...(purchaseInputs ? { purchaseInputs } : {}),
-        },
-        undefined,
-        session?.csrfToken,
-      );
-
-      // Seed in-memory cache to guarantee instant render without empty/loading flash
-      checkoutPaymentCache.set(paymentView.token, paymentView);
-      setCheckoutPaymentToken(paymentView.token);
-
-      setSubmitState('navigating');
-      router.push(`/checkout/${paymentView.token}`);
-    } catch (err: unknown) {
-      const formatted = formatCheckoutError(err);
-      setSubmitError(formatted.message);
-      setSubmitErrorCode(formatted.code || null);
-      setSubmitErrorSupportUrl(formatted.supportUrl || null);
-      if (!isSupplierBalanceCode(formatted.code)) {
-        submitToastId.current = notifications.notify({
-          kind: 'error',
-          title:
-            formatted.code === 'SALES_MAINTENANCE'
-              ? 'Cửa hàng tạm dừng nhận đơn'
-              : 'Không thể tạo thanh toán',
-          description: formatted.message,
-        });
-      }
-      setSubmitState('idle');
-      submitLock.current = false;
-      if (
-        formatted.code === 'QUOTE_CHANGED' ||
-        (formatted.code && formatted.code.startsWith('DISCOUNT_'))
-      )
-        void loadQuote([targetItem], {
-          csrfToken: session?.csrfToken,
-          discountCode: couponCode.current,
-        });
-    }
-  };
+    session,
+    notifications,
+    setCheckoutQuoteSnapshot,
+    setCheckoutPaymentToken,
+    setCheckoutIdempotencyKey,
+  });
 
   if (!isLoaded || isSessionLoading) {
     return <CheckoutFormSkeleton />;
   }
-
-  // Auth requirement guard
   if (!session?.authenticated) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 font-sans">
-        <div className="mx-auto max-w-md text-center py-12 space-y-5">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-amber-50 text-amber-600">
-            <Lock className="h-7 w-7" />
-          </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Yêu cầu đăng nhập tài khoản
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Để lưu trữ đơn hàng và nhận sản phẩm nhanh chóng, bạn vui lòng đăng nhập trước khi thanh toán.
-            </p>
-          </div>
-          <div className="space-y-3 pt-2">
-            <Link
-              href={`/login?returnUrl=${encodeURIComponent('/checkout')}`}
-              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white hover:bg-slate-800 transition"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>Đăng nhập ngay</span>
-            </Link>
-            <Link
-              href="/cart"
-              className="control inline-flex w-full items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-            >
-              <span>Quay lại giỏ hàng</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+    return <CheckoutAuthGuard />;
   }
-
-  // Empty cart guard
   if (items.length === 0 && !checkoutItem) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 font-sans">
-        <div className="mx-auto max-w-md text-center py-12 space-y-5">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-slate-100 text-slate-400">
-            <ShoppingBag className="h-7 w-7" />
-          </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Giỏ hàng đang trống
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Bạn chưa có sản phẩm nào để tiến hành thanh toán. Vui lòng chọn sản phẩm bạn muốn mua.
-            </p>
-          </div>
-          <div className="pt-2">
-            <Link
-              href="/products"
-              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white hover:bg-slate-800 transition"
-            >
-              <Package className="h-4 w-4" />
-              <span>Xem danh mục sản phẩm</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+    return <CheckoutEmptyCartGuard />;
   }
-
-  // Multi-item Cart Guidance - Strictly Flat Canvas
   if (items.length > 1 && !checkoutDraft) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">
-        <div className="border-b border-slate-200/80 pb-5 space-y-3">
-          <div className="flex items-center justify-between md:flex-row flex-col gap-4">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
-              <Link href="/" className="hover:text-slate-800 transition">
-                Trang chủ
-              </Link>
-              <span className="text-slate-300">/</span>
-              <Link href="/cart" className="hover:text-slate-800 transition">
-                Giỏ hàng
-              </Link>
-              <span className="text-slate-300">/</span>
-              <span className="text-brand-600 font-semibold">Chọn sản phẩm thanh toán</span>
-            </nav>
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Chọn sản phẩm thanh toán
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Hiện tại, mỗi đơn hàng áp dụng thanh toán cho một sản phẩm. Các sản phẩm khác trong giỏ hàng vẫn được lưu lại an toàn.
-            </p>
-          </div>
-        </div>
-
-        {/* Flat items list */}
-        <div className="divide-y divide-slate-200/80">
-          {items.map((item, idx) => (
-            <div
-              key={item.productId}
-              className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80">
-                  #{idx + 1}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <CategoryBadge
-                    label={item.categoryName || 'Sản phẩm số'}
-                    maxWidthClass="max-w-full"
-                    className="uppercase tracking-wider text-[10px]"
-                  />
-                  <h3 className="mt-1 text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                    {item.title}
-                  </h3>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
-                    <span>
-                      Số lượng: <strong className="text-slate-800">{item.quantity}</strong>
-                    </span>
-                    <span>•</span>
-                    <span>
-                      Đơn giá:{' '}
-                      <strong className="text-slate-800 tabular-nums">
-                        {formatVnd(item.priceVnd)}
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0">
-                <div className="text-left sm:text-right">
-                  <span className="text-[11px] text-slate-400 block">Thành tiền</span>
-                  <span className="text-sm sm:text-base font-bold text-brand-700 tabular-nums">
-                    {formatVnd(item.priceVnd * item.quantity)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleSelectSingleSKU(item.productId)}
-                  className="control !h-auto min-h-[2.75rem] py-2 inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-3.5 sm:px-4 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 text-center"
-                >
-                  <Zap className="h-3.5 w-3.5 shrink-0" />
-                  <span>Thanh toán riêng sản phẩm này</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
+    return <CheckoutMultiItemPicker items={items} onSelectItem={selectItemForCheckout} />;
   }
 
-  // Exact Single Item Checkout
   const singleItem = checkoutItem!;
   const serverLine = quote?.lines[0];
   const finalUnitPrice = serverLine ? serverLine.unitPriceVnd : singleItem.priceVnd;
@@ -464,27 +108,26 @@ export function CheckoutView() {
   const isPriceChanged = Boolean(serverLine && serverLine.unitPriceVnd !== singleItem.priceVnd);
   const isWalletInsufficient = Boolean(
     paymentMethod === 'WALLET' &&
-    session?.authenticated &&
-    walletBalance !== null &&
-    walletBalance < payableAmount,
+      session?.authenticated &&
+      walletBalance !== null &&
+      walletBalance < payableAmount,
   );
   const isWalletUnauthenticated = Boolean(paymentMethod === 'WALLET' && !session?.authenticated);
   const isCheckoutBlocked = Boolean(
     !quote ||
-    !quote.quoteToken ||
-    quote.lines[0]?.productId !== singleItem.productId ||
-    quote.lines[0]?.quantity !== singleItem.quantity ||
-    isOutOfStock ||
-    quote.checkoutAllowed === false ||
-    isSupplierBalanceCode(quoteErrorCode) ||
-    isSupplierBalanceCode(submitErrorCode) ||
-    isWalletInsufficient ||
-    isWalletUnauthenticated,
+      !quote.quoteToken ||
+      quote.lines[0]?.productId !== singleItem.productId ||
+      quote.lines[0]?.quantity !== singleItem.quantity ||
+      isOutOfStock ||
+      quote.checkoutAllowed === false ||
+      isSupplierBalanceCode(quoteErrorCode) ||
+      isSupplierBalanceCode(submitErrorCode) ||
+      isWalletInsufficient ||
+      isWalletUnauthenticated,
   );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">
-      {/* Open Page Header */}
       <div className="border-b border-slate-200/80 pb-5 space-y-3">
         <div className="flex items-center justify-between">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
@@ -524,7 +167,6 @@ export function CheckoutView() {
         onSubmit={handleCreateCheckout}
         className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start"
       >
-        {/* Left Column: Flat Sections for Order Snapshot, Account, and Payment Method */}
         <div className="lg:col-span-7 divide-y divide-slate-200/80">
           {/* Flat Section 1: Sản phẩm đăng ký mua */}
           <div className="pb-6 space-y-4">
@@ -579,7 +221,6 @@ export function CheckoutView() {
               </div>
             </div>
 
-            {/* Purchase Requirements Review (Strict Flat UI) */}
             {singleItem.purchaseInputs && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
@@ -622,7 +263,6 @@ export function CheckoutView() {
               </div>
             )}
 
-            {/* Price change notice if applicable */}
             {isPriceChanged && serverLine && (
               <div className="rounded-none border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 space-y-1">
                 <p className="font-semibold">Giá sản phẩm vừa được cập nhật</p>
@@ -634,7 +274,6 @@ export function CheckoutView() {
               </div>
             )}
 
-            {/* Stock insufficient notice if applicable */}
             {isOutOfStock && serverLine && (
               <div className="rounded-none border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
@@ -649,7 +288,6 @@ export function CheckoutView() {
               </div>
             )}
 
-            {/* Revalidation subtle status */}
             <div className="pt-2 flex items-center justify-between text-xs text-slate-500">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -700,350 +338,50 @@ export function CheckoutView() {
           </div>
 
           {/* Flat Section 3: Phương thức thanh toán */}
-          <div className="pt-6 space-y-4">
-            <div className="flex items-center gap-2 text-slate-900">
-              <CreditCard className="h-4 w-4 text-brand-600" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                Phương thức thanh toán
-              </h3>
-            </div>
-
-            <div className="space-y-3">
-              {/* Option 1: VietQR payOS */}
-              <label
-                onClick={() => setPaymentMethod('PAYOS_QR')}
-                className={`flex items-start gap-3.5 p-3.5 rounded-none border cursor-pointer transition ${
-                  paymentMethod === 'PAYOS_QR'
-                    ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="checkoutPaymentMethod"
-                  value="PAYOS_QR"
-                  checked={paymentMethod === 'PAYOS_QR'}
-                  onChange={() => setPaymentMethod('PAYOS_QR')}
-                  className="form-choice mt-1"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2.5">
-                    <QrCode className="h-4 w-4 text-brand-600" />
-                    <span className="text-sm font-bold text-slate-900">
-                      Chuyển khoản VietQR
-                    </span>
-                    <StatusBadge tone="success" className="text-[10px]">
-                      Miễn phí
-                    </StatusBadge>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Tạo mã VietQR tự động chuẩn NAPAS 24/7. Quét mã bằng ứng dụng ngân hàng bất kỳ
-                    để hoàn tất.
-                  </p>
-                </div>
-              </label>
-
-              {/* Option 2: Customer Wallet */}
-              <label
-                onClick={() => setPaymentMethod('WALLET')}
-                className={`flex items-start gap-3.5 p-3.5 rounded-none border cursor-pointer transition ${
-                  paymentMethod === 'WALLET'
-                    ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="checkoutPaymentMethod"
-                  value="WALLET"
-                  checked={paymentMethod === 'WALLET'}
-                  onChange={() => setPaymentMethod('WALLET')}
-                  className="form-choice mt-1"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Wallet className="h-4 w-4 text-brand-600 shrink-0" />
-                    <span className="text-sm font-bold text-slate-900">Số dư ví</span>
-                    {session?.authenticated && walletBalance !== null && (
-                      <span className="inline-flex items-center h-5 text-xs font-semibold text-slate-700 bg-slate-100 px-2 rounded-none leading-none tabular-nums">
-                        Khả dụng: {formatVnd(walletBalance)}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Trừ trực tiếp từ số dư tài khoản của bạn, kích hoạt đơn hàng tức thì không cần
-                    chuyển khoản ngân hàng.
-                  </p>
-
-                  {/* Wallet status detail when selected */}
-                  {paymentMethod === 'WALLET' && (
-                    <div className="mt-3 pt-3 border-t border-slate-200/80">
-                      {!session?.authenticated ? (
-                        <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
-                          <span>Vui lòng đăng nhập để sử dụng số dư ví.</span>
-                          <Link
-                            href={`/login?returnUrl=${encodeURIComponent('/checkout')}`}
-                            className="font-semibold text-brand-600 hover:underline"
-                          >
-                            Đăng nhập ngay
-                          </Link>
-                        </div>
-                      ) : isWalletLoading ? (
-                        <div className="text-xs text-slate-400 flex items-center gap-2">
-                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                          <span>Đang kiểm tra số dư ví...</span>
-                        </div>
-                      ) : isWalletInsufficient ? (
-                        <div className="space-y-2">
-                          <div className="text-xs text-rose-700 flex items-center gap-1.5 font-medium">
-                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                            <span>
-                              Số dư hiện tại ({formatVnd(walletBalance ?? 0)}) không đủ. Còn thiếu{' '}
-                              <strong>{formatVnd(payableAmount - (walletBalance ?? 0))}</strong>.
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setIsTopupModalOpen(true);
-                            }}
-                            className="control inline-flex items-center gap-1.5 bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700 transition"
-                          >
-                            <PlusCircle className="h-3.5 w-3.5" />
-                            <span>
-                              Nạp thêm {formatVnd(payableAmount - (walletBalance ?? 0))} vào ví
-                            </span>
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="text-xs text-emerald-700 flex items-center gap-1.5 font-medium">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span>
-                            Số dư ví khả dụng ({formatVnd(walletBalance ?? 0)}) đủ để thanh toán đơn
-                            hàng này.
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </label>
-            </div>
-          </div>
+          <CheckoutPaymentMethodSection
+            paymentMethod={paymentMethod}
+            onSelectPaymentMethod={setPaymentMethod}
+            authenticated={Boolean(session?.authenticated)}
+            walletBalance={walletBalance}
+            isWalletLoading={isWalletLoading}
+            isWalletInsufficient={isWalletInsufficient}
+            payableAmount={payableAmount}
+            onOpenTopup={() => setIsTopupModalOpen(true)}
+          />
         </div>
 
-        {/* Right Column: Sticky Order Summary & Submission - Flat */}
-        <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-24 lg:border-l lg:border-slate-200/80 lg:pl-8">
-          <div className="space-y-5">
-            <div className="border-b border-slate-200/80 pb-3">
-              <h2 className="text-base font-bold text-slate-900 tracking-tight">
-                Tóm tắt thanh toán
-              </h2>
-            </div>
-
-            {/* Coupon Section */}
-            <CheckoutCouponSection
-              appliedCode={quote?.appliedCode || null}
-              isQuoting={isQuoting}
-              quoteError={couponError}
-              onApplyCode={handleApplyCoupon}
-              onRemoveCode={handleRemoveCoupon}
-              disabled={submitState !== 'idle'}
-              productId={singleItem.productId}
-            />
-
-            <div className="space-y-3 text-xs sm:text-sm pt-2">
-              <div className="flex items-center justify-between text-slate-500">
-                <span>Đơn giá niêm yết:</span>
-                <span className="font-semibold text-slate-800 tabular-nums">
-                  {formatVnd(finalUnitPrice)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-slate-500">
-                <span>Số lượng đặt mua:</span>
-                <span className="font-semibold text-slate-800 tabular-nums">
-                  × {singleItem.quantity}
-                </span>
-              </div>
-              {quote?.appliedCode && (
-                <>
-                  <div className="flex items-center justify-between text-slate-500">
-                    <span>Tạm tính (chưa giảm):</span>
-                    <span className="font-semibold text-slate-800 tabular-nums">
-                      {formatVnd(quote.subtotalVnd)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-                    <span>Mã giảm giá ({quote.appliedCode.code}):</span>
-                    <span className="font-semibold tabular-nums">
-                      - {formatVnd(quote.discountVnd)}
-                    </span>
-                  </div>
-                </>
-              )}
-              <div className="flex items-center justify-between text-slate-500">
-                <span>Phí xử lý giao dịch:</span>
-                <span className="font-semibold text-emerald-600">0 ₫ (Miễn phí)</span>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900">
-                    Tổng tiền thanh toán:
-                  </span>
-                  <span className="text-[11px] text-slate-400">Giá đã xác nhận, không phát sinh thêm phí</span>
-                </div>
-                <span className="text-xl sm:text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
-                  {formatVnd(quote ? quote.totalVnd : finalTotalVnd)}
-                </span>
-              </div>
-            </div>
-
-            {/* Error banners */}
-            {submitErrorCode && isSupplierBalanceCode(submitErrorCode) ? (
-              <SupplierBalanceNotice
-                code={submitErrorCode}
-                message={submitError}
-                supportUrl={submitErrorSupportUrl}
-                mode="inline"
-                backHref="/cart"
-                backLabel="Quay lại giỏ hàng"
-              />
-            ) : submitError ? (
-              <div className="rounded-none border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
-                <div className="flex items-center gap-1.5 font-bold">
-                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>
-                    {submitErrorCode === 'SALES_MAINTENANCE'
-                      ? 'Cửa hàng tạm dừng nhận đơn'
-                      : 'Không thể tạo mã thanh toán'}
-                  </span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-rose-700">{submitError}</p>
-              </div>
-            ) : null}
-
-            {quoteErrorCode &&
-            isSupplierBalanceCode(quoteErrorCode) &&
-            !isSupplierBalanceCode(submitErrorCode) ? (
-              <SupplierBalanceNotice
-                code={quoteErrorCode}
-                message={quoteError}
-                supportUrl={quoteErrorSupportUrl}
-                mode="inline"
-                onRetry={() =>
-                  loadQuote([singleItem], {
-                    csrfToken: session?.csrfToken,
-                    discountCode: couponCode.current,
-                  })
-                }
-                isRetrying={isQuoting}
-                backHref="/cart"
-                backLabel="Quay lại giỏ hàng"
-              />
-            ) : quoteError && !submitError ? (
-              <div className="rounded-none border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 space-y-1">
-                <div className="flex items-center gap-1.5 font-bold">
-                  <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                  <span>Lưu ý về giá sản phẩm</span>
-                </div>
-                <p className="text-[11px] leading-relaxed">{quoteError}</p>
-              </div>
-            ) : null}
-
-            {/* Submit Button */}
-            <div className="pt-1 space-y-3">
-              <button
-                type="submit"
-                disabled={submitState !== 'idle' || isQuoting || isCheckoutBlocked}
-                aria-busy={submitState !== 'idle'}
-                className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-sm font-bold text-white hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              >
-                {submitState === 'creating' ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    <span>Đang tạo mã thanh toán...</span>
-                  </>
-                ) : submitState === 'navigating' ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    <span>Đang mở cổng thanh toán...</span>
-                  </>
-                ) : isSupplierBalanceCode(submitErrorCode) ||
-                  isSupplierBalanceCode(quoteErrorCode) ? (
-                  <span>Sản phẩm tạm thời chưa thể thanh toán</span>
-                ) : isOutOfStock ? (
-                  <span>Tồn kho không đủ để thanh toán</span>
-                ) : quote && quote.checkoutAllowed === false ? (
-                  <span>Không thể thanh toán sản phẩm này</span>
-                ) : paymentMethod === 'WALLET' ? (
-                  isWalletUnauthenticated ? (
-                    <span>Đăng nhập để thanh toán bằng ví</span>
-                  ) : isWalletInsufficient ? (
-                    <span>Số dư ví không đủ để thanh toán</span>
-                  ) : (
-                    <>
-                      <Wallet className="h-4 w-4" />
-                      <span>Thanh toán bằng số dư PhoStore</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )
-                ) : (
-                  <>
-                    <QrCode className="h-4 w-4" />
-                    <span>Tạo mã thanh toán VietQR</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </button>
-
-              <p className="text-[11px] text-center text-slate-500 leading-relaxed px-1">
-                Bằng việc tạo mã thanh toán, bạn xác nhận đồng ý với{' '}
-                <Link
-                  href="/policies/terms"
-                  target="_blank"
-                  className="font-medium text-slate-700 hover:text-brand-700 underline underline-offset-2"
-                >
-                  Điều khoản dịch vụ
-                </Link>
-                ,{' '}
-                <Link
-                  href="/policies/payment"
-                  target="_blank"
-                  className="font-medium text-slate-700 hover:text-brand-700 underline underline-offset-2"
-                >
-                  Chính sách thanh toán
-                </Link>{' '}
-                và{' '}
-                <Link
-                  href="/policies/refund"
-                  target="_blank"
-                  className="font-medium text-slate-700 hover:text-brand-700 underline underline-offset-2"
-                >
-                  Chính sách hoàn tiền
-                </Link>{' '}
-                của PhoStore.
-              </p>
-
-              <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Thanh toán tự động 24/7 qua VietQR</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <CheckoutSummarySidebar
+          singleItem={singleItem}
+          quote={quote}
+          isQuoting={isQuoting}
+          couponError={couponError}
+          submitState={submitState}
+          submitError={submitError}
+          submitErrorCode={submitErrorCode}
+          submitErrorSupportUrl={submitErrorSupportUrl}
+          quoteError={quoteError}
+          quoteErrorCode={quoteErrorCode}
+          quoteErrorSupportUrl={quoteErrorSupportUrl}
+          finalUnitPrice={finalUnitPrice}
+          finalTotalVnd={finalTotalVnd}
+          isOutOfStock={isOutOfStock}
+          isCheckoutBlocked={isCheckoutBlocked}
+          isWalletInsufficient={isWalletInsufficient}
+          isWalletUnauthenticated={isWalletUnauthenticated}
+          paymentMethod={paymentMethod}
+          onApplyCoupon={handleApplyCoupon}
+          onRemoveCoupon={handleRemoveCoupon}
+          onRetryQuote={retryQuote}
+        />
       </form>
 
-      {/* Quick Top-up Modal for Insufficient Wallet Balance */}
       {isTopupModalOpen && (
         <WalletTopupModal
           isOpen={isTopupModalOpen}
           onClose={() => setIsTopupModalOpen(false)}
           onSuccess={() => {
             setIsTopupModalOpen(false);
-            loadWalletBalance();
+            void loadWalletBalance();
           }}
           csrfToken={session?.csrfToken}
           initialAmount={Math.max(10_000, payableAmount - (walletBalance ?? 0))}
