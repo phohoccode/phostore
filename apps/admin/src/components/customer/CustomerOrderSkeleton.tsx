@@ -22,21 +22,21 @@ export function CustomerOrderSkeleton() {
 
         {/* 3 Step Track: Static step labels + pulsing step indicators */}
         <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-          <div className="flex flex-col items-center space-y-1">
+          <div className="flex flex-col items-center space-y-1.5">
             <div className="w-7 h-7 rounded-none bg-slate-200 animate-pulse" />
-            <span className="text-[11px] font-medium text-slate-600">1. Khởi tạo</span>
+            <span className="text-[11px] font-medium text-slate-600">Thanh toán</span>
           </div>
-          <div className="flex flex-col items-center space-y-1">
+          <div className="flex flex-col items-center space-y-1.5">
             <div className="w-7 h-7 rounded-none bg-slate-200 animate-pulse" />
-            <span className="text-[11px] font-medium text-slate-600">2. Thanh toán</span>
+            <span className="text-[11px] font-medium text-slate-600">Chuẩn bị sản phẩm</span>
           </div>
-          <div className="flex flex-col items-center space-y-1">
+          <div className="flex flex-col items-center space-y-1.5">
             <div className="w-7 h-7 rounded-none bg-slate-200 animate-pulse" />
-            <span className="text-[11px] font-medium text-slate-600">3. Bàn giao</span>
+            <span className="text-[11px] font-medium text-slate-600">Đã giao</span>
           </div>
         </div>
 
-        <div className="h-10 bg-slate-50 border-l-4 border-slate-200" />
+        <div className="h-10 bg-slate-50/80 border border-slate-100 rounded-none" />
       </div>
 
       {/* 2. ZIP Delivery Card Skeleton */}

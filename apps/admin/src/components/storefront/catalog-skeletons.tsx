@@ -62,6 +62,7 @@ export function ProductCardSkeleton() {
               Giá niêm yết
             </span>
             <div className="h-6 w-24 rounded-none bg-slate-200 animate-pulse" />
+            <div className="mt-1.5 h-3.5 w-28 rounded-none bg-slate-100 animate-pulse" />
           </div>
 
           <div
@@ -116,39 +117,42 @@ export function CatalogPageSkeleton() {
 
       {/* 2. Filters Bar: Real Static Controls + Dynamic Category Pills Skeleton */}
       <div className="rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           {/* Static Search Input UI */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <div className="relative flex-1 max-w-md">
             <input
               type="text"
               readOnly
-              placeholder="Tìm kiếm theo tên sản phẩm, công cụ, bản quyền..."
-              className="form-field w-full border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed"
+              placeholder="Tìm kiếm công cụ, phần mềm, tài nguyên..."
+              className="form-field w-full border border-slate-200 bg-slate-50/70 px-3.5 pl-9 pr-[calc(var(--control-height)+0.25rem)] text-xs sm:text-sm text-slate-400 placeholder-slate-400 cursor-not-allowed"
             />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           </div>
 
           {/* Static Sort & Availability Dropdowns UI */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="form-field flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs text-slate-500">
-              <span className="text-slate-400">Kho:</span>
-              <span className="font-medium text-slate-700">Tất cả</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="form-field flex items-center justify-between gap-1.5 border border-slate-200 bg-white px-3 text-xs text-slate-500 min-w-[165px] flex-1 sm:flex-initial">
+              <span className="font-medium text-slate-700">Tất cả trạng thái</span>
             </div>
-            <div className="form-field flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs text-slate-500">
-              <span className="text-slate-400">Sắp xếp:</span>
+            <div className="form-field flex items-center justify-between gap-1.5 border border-slate-200 bg-white px-3 text-xs text-slate-500 min-w-[165px] flex-1 sm:flex-initial">
               <span className="font-medium text-slate-700">Mới nhất</span>
             </div>
           </div>
         </div>
 
         {/* Category Pills: Static All Tag + Dynamic Skeleton Tags */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
-          <span className="control-compact catalog-category-chip bg-slate-900 text-white whitespace-nowrap">
-            Tất cả
-          </span>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="control-compact w-24 bg-slate-200 animate-pulse shrink-0" />
-          ))}
+        <div className="border-t border-slate-100 pt-3 min-w-0">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain pb-0.5 text-xs">
+            <span className="text-[11px] whitespace-nowrap font-semibold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
+              Danh mục:
+            </span>
+            <span className="control-compact catalog-category-chip" data-active="true">
+              Tất cả
+            </span>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="control-compact w-24 bg-slate-200 animate-pulse shrink-0" />
+            ))}
+          </div>
         </div>
       </div>
 
@@ -208,14 +212,15 @@ export function ProductDetailSkeleton() {
           </div>
 
           {/* Price Box Skeleton with Integrated Stock */}
-          <div className="rounded-none bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4 animate-pulse">
+          <div className="rounded-none bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 animate-pulse">
             <div>
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
                 Giá niêm yết
               </span>
               <div className="mt-1 h-8 w-36 rounded-none bg-slate-200" />
+              <div className="mt-1.5 h-3 w-64 max-w-full rounded-none bg-slate-200/70" />
             </div>
-            <div className="h-6 w-28 rounded-none bg-slate-200" />
+            <div className="h-6 w-28 rounded-none bg-slate-200 self-start sm:self-auto" />
           </div>
 
           {/* Trust Highlights Skeleton */}
@@ -242,9 +247,9 @@ export function ProductDetailSkeleton() {
         </div>
       </div>
 
-      {/* Product Description Skeleton (Centered 760-900px readable width) */}
+      {/* Product Description Skeleton */}
       <section className="border-t border-slate-200/80 pt-8 sm:pt-12">
-        <div className="max-w-[840px] mx-auto space-y-8 sm:space-y-10">
+        <div className="space-y-8 sm:space-y-10">
           <div className="border-b border-slate-100 pb-3 animate-pulse">
             <div className="h-6 w-48 rounded-none bg-slate-200 mb-1" />
             <div className="h-3.5 w-72 rounded-none bg-slate-200" />
@@ -297,16 +302,16 @@ export function HomePageSkeleton() {
   return (
     <main className="flex-1">
       {/* 1. Hero Section - 100% Static Real UI */}
-      <section className="relative overflow-hidden border-b border-slate-200/80 bg-white py-16 sm:py-24">
+      <section className="relative overflow-hidden border-b border-slate-200/80 bg-white py-12 sm:py-20 lg:py-24">
         {/* Subtle background glow */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-none pointer-events-none" />
 
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
+        <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
           <StatusBadge tone="brand" icon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}>
             Khám phá thế giới công nghệ số
           </StatusBadge>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
             Tài khoản AI, Phần mềm & Công cụ số
           </h1>
 
@@ -336,12 +341,12 @@ export function HomePageSkeleton() {
       </section>
 
       {/* 2. Featured Products & Categories Section */}
-      <section className="py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+      <section className="relative overflow-hidden bg-surface-bg py-12 sm:py-16">
+        <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
           {/* Category Quick Tabs with static prefix and pulsing pills */}
-          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-              <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline">
+          <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain pb-0.5 text-xs min-w-0 flex-1">
+              <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline whitespace-nowrap">
                 Danh mục:
               </span>
               <span className="control-compact catalog-category-chip" data-active="true">
@@ -351,6 +356,14 @@ export function HomePageSkeleton() {
                 <div key={i} className="control-compact w-24 bg-slate-200 animate-pulse shrink-0" />
               ))}
             </div>
+
+            <Link
+              href="/products"
+              className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 transition shrink-0"
+            >
+              <span>Xem danh mục đầy đủ</span>
+              <ArrowRight className="h-3 w-3" />
+            </Link>
           </div>
 
           {/* Products Grid Header */}

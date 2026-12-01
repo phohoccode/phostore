@@ -5,11 +5,11 @@ import { ProductDetailSkeleton } from '@/components/storefront/catalog-skeletons
 
 export default function ProductDetailLoading() {
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
+    <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans bg-white">
       <CustomerHeader />
 
-      <main className="flex-1 py-8 sm:py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      <main className="flex-1">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4 sm:py-8">
           <ProductDetailSkeleton />
         </div>
       </main>

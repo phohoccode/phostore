@@ -53,8 +53,16 @@ const STATUS_OPTIONS = [
 
 export default function CustomerOrdersPage() {
   const { session } = useCustomerAuth();
-  if (!session?.authenticated || !session.customerId || !session.csrfToken)
-    return <OrdersListSkeleton />;
+  if (!session?.authenticated || !session.customerId || !session.csrfToken) {
+    return (
+      <AccountShell
+        title="Đơn hàng của bạn"
+        description="Quản lý, tra cứu đơn hàng và tải xuống sản phẩm số đã mua."
+      >
+        <OrdersListSkeleton />
+      </AccountShell>
+    );
+  }
   const scope = `${session.customerId}:${session.csrfToken}`;
   return <CustomerOrdersContent key={scope} scope={scope} />;
 }

@@ -69,11 +69,10 @@ export function AccountOverviewSkeleton() {
           </div>
           <div>
             <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
-              Bảo mật phiên
+              Trạng thái bảo mật
             </span>
-            <span className="text-sm font-medium text-slate-900 mt-0.5 block">
-              Phiên đăng nhập được bảo vệ bằng cơ chế cookie an toàn, giúp hạn chế truy cập trái
-              phép.
+            <span className="text-sm font-semibold text-slate-800 mt-0.5 block">
+              Tài khoản đang được bảo vệ an toàn khi đăng nhập.
             </span>
           </div>
           <div className="sm:col-span-2 lg:col-span-1">
@@ -245,12 +244,12 @@ export function OrdersListSkeleton() {
     <div className="space-y-6">
       {/* 1. Flat Filters Bar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-1 rounded-none bg-slate-100 p-1">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-none bg-slate-100 p-1">
           <span className="control-compact bg-white px-3 text-xs font-semibold text-slate-900 whitespace-nowrap">
-            Tất cả kênh
+            Tất cả
           </span>
           <span className="control-compact px-3 text-xs font-semibold text-slate-600 whitespace-nowrap">
-            Website PhoStore
+            Website
           </span>
           <span className="control-compact px-3 text-xs font-semibold text-slate-600 whitespace-nowrap">
             Telegram Bot
@@ -258,20 +257,20 @@ export function OrdersListSkeleton() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative min-w-[170px]">
+          <div className="relative min-w-[180px]">
             <div className="form-field flex items-center justify-between border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700">
               <span>Tất cả trạng thái</span>
               <Filter className="h-3.5 w-3.5 text-slate-400" />
             </div>
           </div>
 
-          <div className="relative min-w-[200px]">
+          <div className="relative min-w-[220px]">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               readOnly
-              placeholder="Tìm mã đơn hoặc sản phẩm..."
-              className="form-field w-full border border-slate-200 bg-slate-50/50 px-3 pl-8 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed"
+              placeholder="Tìm mã đơn hoặc tên sản phẩm..."
+              className="form-field w-full border border-slate-200 bg-white px-3 pl-8 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed"
             />
           </div>
         </div>
@@ -280,9 +279,7 @@ export function OrdersListSkeleton() {
       {/* 2. Flat Orders List Container */}
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-          <span className="text-xs font-semibold text-slate-500">
-            Danh sách đơn hàng Website & Telegram
-          </span>
+          <h3 className="text-sm font-bold text-slate-900">Danh sách đơn hàng</h3>
           <span className="text-xs text-slate-400 animate-pulse">Đang tải dữ liệu...</span>
         </div>
 
@@ -649,20 +646,94 @@ export function AccountConnectionsSkeleton() {
         </div>
       </div>
 
-      {/* Telegram Link Placeholder - Flat with border-l */}
+      {/* Telegram Link Placeholder matching TelegramLinkCard (2 sections) */}
+      <AccountTelegramSkeleton />
+    </div>
+  );
+}
+
+/**
+ * Skeleton cho thẻ/trang Liên kết Telegram (/account/telegram)
+ */
+export function AccountTelegramSkeleton() {
+  return (
+    <div className="space-y-8 font-sans animate-pulse" aria-busy="true" aria-label="Đang tải trạng thái Telegram">
+      {/* 1. Bot Link Challenge Section */}
+      <div className="space-y-4">
+        <div className="border-b border-slate-200/80 pb-3 space-y-1.5">
+          <div className="h-4 w-56 max-w-full rounded-none bg-slate-200" />
+          <div className="h-3 w-80 max-w-full rounded-none bg-slate-100" />
+        </div>
+        <div className="space-y-4">
+          <div className="h-3.5 w-96 max-w-full rounded-none bg-slate-100" />
+          <div className="control w-48 bg-slate-200" />
+        </div>
+      </div>
+
+      {/* 2. Telegram Web Status Section */}
       <div className="border-t border-slate-200/80 pt-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Liên kết Telegram Bot PhoStore</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Đồng bộ hóa đơn hàng giữa Website và Telegram Bot.
-            </p>
+        <div className="border-b border-slate-200/80 pb-3 space-y-1.5">
+          <div className="h-4 w-52 max-w-full rounded-none bg-slate-200" />
+          <div className="h-3 w-72 max-w-full rounded-none bg-slate-100" />
+        </div>
+        <div className="space-y-3">
+          <div className="h-3.5 w-full max-w-lg rounded-none bg-slate-100" />
+          <div className="control w-52 bg-slate-100 border border-slate-200" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Skeleton cho trang Ví của tôi (/account/wallet)
+ */
+export function AccountWalletSkeleton() {
+  return (
+    <div className="space-y-6 font-sans animate-pulse" aria-busy="true" aria-label="Đang tải ví của tôi">
+      {/* WalletBalanceCard Skeleton */}
+      <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-14 rounded-none bg-slate-200 shrink-0" />
+            <div className="space-y-2">
+              <div className="h-3.5 w-28 rounded-none bg-slate-200" />
+              <div className="h-9 w-44 rounded-none bg-slate-200" />
+              <div className="h-3 w-32 rounded-none bg-slate-100" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="h-11 w-11 rounded-none bg-slate-200" />
+            <div className="h-11 w-36 rounded-none bg-slate-200" />
           </div>
         </div>
-        <p className="text-xs text-slate-600 leading-relaxed">
-          Tạo mã liên kết nhanh để kết nối tài khoản của bạn với Telegram Bot @phohoccode.
-        </p>
-        <div className="control w-48 bg-slate-100 animate-pulse" />
+      </div>
+
+      {/* 3 Micro-Features Row */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pb-6 border-b border-slate-200/80">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="flex items-start gap-3 rounded-none bg-slate-50 p-3.5 border border-slate-100">
+            <div className="h-8 w-8 rounded-none bg-slate-200 shrink-0" />
+            <div className="space-y-1.5 flex-1 min-w-0">
+              <div className="h-3.5 w-28 rounded-none bg-slate-200" />
+              <div className="h-3 w-full rounded-none bg-slate-100" />
+              <div className="h-3 w-3/4 rounded-none bg-slate-100" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* WalletTransactionsTable Skeleton */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+          <div className="h-5 w-44 rounded-none bg-slate-200" />
+          <div className="h-4 w-16 rounded-none bg-slate-100" />
+        </div>
+        <div className="space-y-3 pt-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-12 w-full rounded-none bg-slate-100" />
+          ))}
+        </div>
       </div>
     </div>
   );

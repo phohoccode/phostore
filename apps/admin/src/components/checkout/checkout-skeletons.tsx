@@ -114,9 +114,19 @@ export function CheckoutFormSkeleton() {
               </div>
             </div>
           </div>
-          <div className="py-6 space-y-4">
+          <div className="py-6 space-y-3">
             <div className="h-4 w-36 rounded-none bg-slate-200" />
-            <div className="h-12 rounded-none bg-slate-100" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 rounded-none bg-slate-100" />
+                <div className="h-4 w-44 rounded-none bg-slate-200" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 rounded-none bg-slate-100" />
+                <div className="h-4 w-32 rounded-none bg-slate-200" />
+              </div>
+            </div>
+            <div className="h-3 w-full max-w-md rounded-none bg-slate-100 pt-1" />
           </div>
           <div className="pt-6 space-y-3">
             <div className="h-4 w-40 rounded-none bg-slate-200" />
@@ -149,6 +159,13 @@ export function CheckoutFormSkeleton() {
                 <div className="h-4 w-16 rounded-none bg-slate-200" />
               </div>
             ))}
+            <div className="pt-3 border-t border-slate-100 flex items-baseline justify-between gap-2">
+              <div className="space-y-1">
+                <div className="h-4 w-36 rounded-none bg-slate-200" />
+                <div className="h-3 w-44 rounded-none bg-slate-100" />
+              </div>
+              <div className="h-7 w-28 rounded-none bg-slate-200" />
+            </div>
           </div>
           <div className="control-large w-full bg-slate-200" />
         </div>

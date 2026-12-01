@@ -15,15 +15,11 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
     >
       {/* 1. Flat Filter Toolbar Skeleton */}
       {showToolbar && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-1">
-          <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-            <div className="control-tab w-20 bg-slate-200 dark:bg-slate-800" />
-            <div className="control-tab w-24 bg-slate-200/70 dark:bg-slate-800/70" />
-            <div className="control-tab w-20 bg-slate-200/50 dark:bg-slate-800/50" />
-            <div className="control-tab w-24 bg-slate-200/50 dark:bg-slate-800/50" />
-          </div>
-
-          <div className="control w-32 bg-slate-200/60 dark:bg-slate-800/60 self-start sm:self-auto" />
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-slate-200/80 dark:border-slate-800">
+          <div className="control-tab w-20 border-b-2 border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 shrink-0" />
+          <div className="control-tab w-24 bg-slate-200/60 dark:bg-slate-800/60 shrink-0" />
+          <div className="control-tab w-20 bg-slate-200/40 dark:bg-slate-800/40 shrink-0" />
+          <div className="control-tab w-24 bg-slate-200/40 dark:bg-slate-800/40 shrink-0" />
         </div>
       )}
 
@@ -63,26 +59,38 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
 }
 
 /**
- * Full Page Skeleton for Next.js App Router loading.tsx
+ * Full Page Content Skeleton for Next.js App Router loading.tsx (`max-w-7xl` matching `announcements/page.tsx`)
  */
-export function AnnouncementsPageSkeleton() {
+export function AnnouncementsPageSkeleton({ includeShell = true }: { includeShell?: boolean }) {
+  const content = (
+    <div className="relative z-[1] max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+      {/* Breadcrumb & Title */}
+      <div className="space-y-4">
+        <div className="h-4 w-28 rounded-none bg-slate-200 dark:bg-slate-800 animate-pulse" />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1 animate-pulse">
+          <div className="space-y-2">
+            <div className="h-8 w-44 rounded-none bg-slate-200 dark:bg-slate-800" />
+            <div className="h-4 w-72 max-w-full rounded-none bg-slate-200/70 dark:bg-slate-800/70" />
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div className="control w-36 bg-slate-200/70 dark:bg-slate-800" />
+            <div className="control w-24 bg-slate-200/70 dark:bg-slate-800" />
+          </div>
+        </div>
+      </div>
+
+      <AnnouncementsListSkeleton />
+    </div>
+  );
+
+  if (!includeShell) {
+    return content;
+  }
+
   return (
     <div className="relative z-10 min-h-screen text-slate-900 dark:text-slate-100 flex flex-col font-sans bg-surface-bg dark:bg-slate-950">
-      {/* Header Mock */}
       <div className="h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900" />
-
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* Breadcrumb & Title */}
-        <div className="space-y-2">
-          <div className="h-4 w-28 rounded-none bg-slate-200 dark:bg-slate-800 animate-pulse" />
-          <div className="h-8 w-56 rounded-none bg-slate-200 dark:bg-slate-800 animate-pulse mt-2" />
-          <div className="h-4 w-72 max-w-full rounded-none bg-slate-200/70 dark:bg-slate-800/70 animate-pulse" />
-        </div>
-
-        <AnnouncementsListSkeleton />
-      </main>
-
-      {/* Footer Mock */}
+      <main className="flex-1 w-full">{content}</main>
       <div className="h-40 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 mt-12" />
     </div>
   );

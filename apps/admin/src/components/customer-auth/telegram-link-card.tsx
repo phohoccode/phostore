@@ -22,6 +22,7 @@ import {
 } from '@/lib/customer-auth-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { StatusBadge } from '@/components/Badge';
+import { AccountTelegramSkeleton } from './account-skeletons';
 
 export function TelegramLinkCard() {
   const { session, isLoading: isLoadingSession, refreshSession } = useCustomerAuth();
@@ -137,12 +138,7 @@ export function TelegramLinkCard() {
   };
 
   if (isLoadingSession) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
-        <p className="mt-2 text-xs text-slate-500">Đang tải trạng thái Telegram...</p>
-      </div>
-    );
+    return <AccountTelegramSkeleton />;
   }
 
   const formatCountdown = (seconds: number) => {

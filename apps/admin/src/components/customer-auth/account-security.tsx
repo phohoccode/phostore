@@ -16,6 +16,7 @@ import {
 import { resetCustomerPassword, CustomerAuthError } from '@/lib/customer-auth-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { StatusBadge } from '@/components/Badge';
+import { AccountSecuritySkeleton } from './account-skeletons';
 
 export function AccountSecurity() {
   const router = useRouter();
@@ -105,12 +106,7 @@ export function AccountSecurity() {
   };
 
   if (isLoadingSession || status === 'initial_loading') {
-    return (
-      <div className="flex flex-col items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
-        <p className="mt-2 text-xs text-slate-500">Đang tải cài đặt bảo mật...</p>
-      </div>
-    );
+    return <AccountSecuritySkeleton />;
   }
 
   if (status === 'error' || (!session?.authenticated && !isLoadingSession)) {

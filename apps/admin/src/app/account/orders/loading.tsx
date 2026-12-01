@@ -5,8 +5,8 @@ import { OrdersListSkeleton } from '@/components/customer-auth/account-skeletons
 export default function OrdersLoading() {
   return (
     <AccountShell
-      title="Lịch sử đơn hàng"
-      description="Quản lý và tra cứu toàn bộ đơn hàng hợp nhất giữa Website PhoStore và Telegram Bot."
+      title="Đơn hàng của bạn"
+      description="Quản lý, tra cứu đơn hàng và tải xuống sản phẩm số đã mua."
     >
       <OrdersListSkeleton />
     </AccountShell>
