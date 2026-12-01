@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   CustomerOrderAccess,
@@ -12,7 +12,7 @@ import {
   attachmentDisposition,
   type DeliverySnapshot,
 } from '@sumistore/fulfillment/zip-delivery';
-import { assertCustomerCsrf, getCustomerSession } from './customer-auth';
+import { assertCustomerCsrf, getCustomerSession, trustedClientIp } from './customer-auth';
 import './workspace-env';
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 const localFrontend = () =>
@@ -185,6 +185,16 @@ export function customerSession(request: NextRequest) {
     return response;
   });
 }
+function redeemClientBucket(request: NextRequest, sid: string | undefined): string {
+  const ip = trustedClientIp(request);
+  if (ip) return `ip:${ip.slice(0, 128)}`;
+  if (process.env.NODE_ENV === 'production' && process.env.APP_ENV !== 'development')
+    throw new CustomerAccessError('SERVICE_UNAVAILABLE', 503);
+  return sid
+    ? `sid:${createHash('sha256').update(sid).digest('hex').slice(0, 24)}`
+    : 'local';
+}
+
 export function customerRedeem(request: NextRequest) {
   return safe(request, 'redeem', async () => {
     csrf(request);
@@ -199,8 +209,8 @@ export function customerRedeem(request: NextRequest) {
       typeof body.token !== 'string'
     )
       throw new CustomerAccessError('LINK_EXPIRED', 410);
-    // A fixed global bucket is conservative and does not trust spoofable proxy/IP headers.
-    const value = await access().redeem(body.token, session(request), 'web');
+    const sid = session(request);
+    const value = await access().redeem(body.token, sid, redeemClientBucket(request, sid));
     const response = NextResponse.json(
       { data: { publicCode: value.publicCode, redirectPath: value.redirectPath } },
       { headers },

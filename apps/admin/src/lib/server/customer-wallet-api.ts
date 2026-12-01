@@ -4,6 +4,12 @@ import {
   getCustomerSessionWithBearerToken,
   isCustomerSessionCsrfValid,
 } from './customer-auth';
+import {
+  CUSTOMER_PROXY_MAX_BODY_BYTES,
+  assertCustomerAuthOrigin,
+  customerProxyGuardError,
+  readBoundedCustomerBody,
+} from './customer-auth-request';
 import './workspace-env';
 
 const API_ORIGIN =
@@ -70,6 +76,7 @@ export async function proxyCustomerWalletPost(
   path: string,
 ): Promise<NextResponse> {
   try {
+    assertCustomerAuthOrigin(request);
     const authenticated = await getCustomerSessionWithBearerToken(request);
     if (!authenticated) {
       return NextResponse.json(
@@ -85,7 +92,7 @@ export async function proxyCustomerWalletPost(
       );
     }
 
-    const payload = await request.text();
+    const payload = await readBoundedCustomerBody(request, CUSTOMER_PROXY_MAX_BODY_BYTES);
     const target = new URL(`/customer/${path.replace(/^\//, '')}`, API_ORIGIN);
 
     const response = await fetch(target, {
@@ -112,7 +119,9 @@ export async function proxyCustomerWalletPost(
         ...(response.headers.get('retry-after') ? { 'Retry-After': response.headers.get('retry-after')! } : {}),
       },
     });
-  } catch {
+  } catch (error) {
+    const guard = customerProxyGuardError(error);
+    if (guard) return NextResponse.json({ error: { code: guard.code } }, { status: guard.status, headers });
     return NextResponse.json(
       { error: { code: 'CUSTOMER_WALLET_UNAVAILABLE' } },
       { status: 503, headers },

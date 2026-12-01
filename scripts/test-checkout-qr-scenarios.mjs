@@ -127,6 +127,7 @@ async function runScenarioTests() {
   async function createFreshCheckoutToken(context) {
     const page = await context.newPage();
     const res = await page.request.post('http://localhost:3000/api/checkout', {
+      headers: { origin: 'http://localhost:3000', 'sec-fetch-site': 'same-origin' },
       data: {
         productId: '3781768f-0c80-4d13-ab78-d64fc4908cc2',
         quantity: 1,

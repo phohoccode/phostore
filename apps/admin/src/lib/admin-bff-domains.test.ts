@@ -163,4 +163,44 @@ test('all Admin mutation domains share session, CSRF, Origin, errors and bounded
     params: Promise.resolve({ path: ['auth', 'session'] }),
   });
   assert.deepEqual((await session.json()).data, { authenticated: false });
+
+  // Verify /api/admin/auth/login enforces per-email rate limiting across rotating IPs.
+  const prevDb = process.env.DATABASE_URL;
+  const prevHops = process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS;
+  delete process.env.DATABASE_URL;
+  process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS = '1';
+  try {
+    for (let i = 0; i < 12; i++) {
+      const attempt = await routes.POST(
+        new NextRequest('https://admin.test/api/admin/auth/login', {
+          method: 'POST',
+          headers: {
+            origin: 'https://admin.test',
+            'content-type': 'application/json',
+            'x-forwarded-for': `198.51.100.${i + 1}`,
+          },
+          body: JSON.stringify({ email: 'owner@admin.test', password: 'short' }),
+        }),
+        { params: Promise.resolve({ path: ['auth', 'login'] }) },
+      );
+      assert.equal(attempt.status, 401);
+    }
+    const throttled = await routes.POST(
+      new NextRequest('https://admin.test/api/admin/auth/login', {
+        method: 'POST',
+        headers: {
+          origin: 'https://admin.test',
+          'content-type': 'application/json',
+          'x-forwarded-for': '198.51.100.250',
+        },
+        body: JSON.stringify({ email: 'owner@admin.test', password: 'short' }),
+      }),
+      { params: Promise.resolve({ path: ['auth', 'login'] }) },
+    );
+    assert.equal(throttled.status, 429);
+  } finally {
+    if (prevDb !== undefined) process.env.DATABASE_URL = prevDb;
+    if (prevHops === undefined) delete process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS;
+    else process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS = prevHops;
+  }
 });

@@ -16,6 +16,7 @@ export const GOOGLE_PKCE_COOKIE = 'customer_google_pkce';
 
 const AUTH_RATE_WINDOW_MS = 60_000;
 const AUTH_RATE_LIMIT = 12;
+const MAX_RATE_BUCKETS = 4096;
 type RateBucket = { startedAt: number; count: number };
 const rateBuckets = new Map<string, RateBucket>();
 
@@ -49,12 +50,11 @@ export function encryptAuthSecret(value: string): string {
 export function decryptAuthSecret(value: string): string {
   const [ivRaw, tagRaw, bodyRaw] = value.split('.');
   if (!ivRaw || !tagRaw || !bodyRaw) throw new Error('SESSION_INVALID');
-  const decipher = createDecipheriv(
-    'aes-256-gcm',
-    encryptionKey(),
-    Buffer.from(ivRaw, 'base64url'),
-  );
-  decipher.setAuthTag(Buffer.from(tagRaw, 'base64url'));
+  const iv = Buffer.from(ivRaw, 'base64url');
+  const tag = Buffer.from(tagRaw, 'base64url');
+  if (iv.length !== 12 || tag.length !== 16) throw new Error('SESSION_INVALID');
+  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   return Buffer.concat([
     decipher.update(Buffer.from(bodyRaw, 'base64url')),
     decipher.final(),
@@ -100,10 +100,8 @@ export function writeAuthCookie(
   });
 }
 
-export function customerRateLimitKey(request: Request, action: string): string {
-  // Request has no authenticated socket address. Only trust an explicitly
-  // configured suffix of the proxy chain; by default all callers share a
-  // conservative bucket instead of trusting client-supplied IP headers.
+/** Resolves verified client IP only from an explicitly configured trusted proxy hop suffix. */
+export function trustedClientIp(request: Request): string | null {
   const hops = Number(customerAuthEnv('CUSTOMER_AUTH_TRUSTED_PROXY_HOPS') ?? 0);
   const forwarded = request.headers
     .get('x-forwarded-for')
@@ -113,7 +111,14 @@ export function customerRateLimitKey(request: Request, action: string): string {
     Number.isInteger(hops) && hops > 0 && hops <= 10 && forwarded
       ? forwarded[forwarded.length - hops]
       : undefined;
-  const address = candidate && isIP(candidate) ? candidate.toLowerCase() : 'unknown';
+  return candidate && isIP(candidate) ? candidate.toLowerCase() : null;
+}
+
+export function customerRateLimitKey(request: Request, action: string): string {
+  // Request has no authenticated socket address. Only trust an explicitly
+  // configured suffix of the proxy chain; by default all callers share a
+  // conservative bucket instead of trusting client-supplied IP headers.
+  const address = trustedClientIp(request) ?? 'unknown';
   if (isSecureCookie() && address === 'unknown')
     throw new Error('AUTH_PROXY_CONFIG_INVALID');
   return `${action}:${address.slice(0, 128)}`;
@@ -129,6 +134,7 @@ export function assertCustomerRateLimit(
   });
   const current = rateBuckets.get(key);
   if (!current || now - current.startedAt >= AUTH_RATE_WINDOW_MS) {
+    if (!current && rateBuckets.size >= MAX_RATE_BUCKETS) throw new Error('AUTH_RATE_LIMITED');
     rateBuckets.set(key, { startedAt: now, count: 1 });
     return;
   }

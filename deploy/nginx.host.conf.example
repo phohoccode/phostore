@@ -40,7 +40,10 @@ server {
     proxy_read_timeout 40s;
     proxy_send_timeout 40s;
   }
+  # Rate-limit example (declare zone inside /etc/nginx/nginx.conf http { ... }):
+  #   limit_req_zone $binary_remote_addr zone=payos_webhook:10m rate=120r/m;
   location /webhooks/payos {
+    # limit_req zone=payos_webhook burst=30 nodelay;
     proxy_pass http://127.0.0.1:13001;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-Proto https;

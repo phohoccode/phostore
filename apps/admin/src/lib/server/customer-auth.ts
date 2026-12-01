@@ -10,11 +10,14 @@ export {
   TELEGRAM_PKCE_COOKIE,
   assertCustomerRateLimit,
   customerRateLimitKey,
+  digestAuthToken,
+  trustedClientIp,
 } from './customer-session-crypto';
 export {
   assertCustomerCsrf,
   createCustomerSession,
   enforceCustomerRateLimit,
+  getCustomerAuthRepo,
   getCustomerBearerToken,
   getCustomerSession,
   getCustomerSessionWithBearerToken,

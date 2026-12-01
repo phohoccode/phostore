@@ -6,6 +6,8 @@ import { isolatedTestDatabase } from '@sumistore/database';
 import { localDatabaseUrl } from '@sumistore/database/pool';
 import { createCustomerSession } from './server/customer-auth';
 import { proxyCheckoutQuote, proxyCreateCheckout } from './server/checkout-api';
+import { proxyCustomerWalletPost } from './server/customer-wallet-api';
+import { proxyCustomerDownload } from './server/customer-dashboard-api';
 
 test('real customer session BFF preserves purchaseInputs, uses server bearer and rejects missing auth/CSRF', async (t) => {
   const db = await isolatedTestDatabase();
@@ -43,17 +45,96 @@ test('real customer session BFF preserves purchaseInputs, uses server bearer and
     calls++;
     return Response.json({ data: { token: 'public-fixture-token' } });
   };
-  const request = (payload: unknown, includeCookie = true, csrf = session.csrfToken) => new NextRequest('http://localhost:3000/api/checkout', {
-    method: 'POST', headers: { 'content-type': 'application/json', ...(includeCookie ? { cookie } : {}), 'x-csrf-token': csrf },
-    body: JSON.stringify(payload),
-  });
+  const request = (
+    payload: unknown,
+    includeCookie = true,
+    csrf = session.csrfToken,
+    extraHeaders: Record<string, string> = {},
+  ) =>
+    new NextRequest('http://localhost:3000/api/checkout', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3000',
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json',
+        ...(includeCookie ? { cookie } : {}),
+        'x-csrf-token': csrf,
+        ...extraHeaders,
+      },
+      body: JSON.stringify(payload),
+    });
   for (const [index, route] of [proxyCheckoutQuote, proxyCreateCheckout].entries()) {
+    assert.equal((await route(request(payloads[index], true, session.csrfToken, { origin: 'https://evil.example' }))).status, 403);
     assert.equal((await route(request(payloads[index], false))).status, 401);
     assert.equal((await route(request(payloads[index], true, 'wrong-csrf'))).status, 403);
+    const oversized = new NextRequest('http://localhost:3000/api/checkout', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3000',
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json',
+        cookie,
+        'x-csrf-token': session.csrfToken,
+      },
+      body: JSON.stringify({ pad: 'a'.repeat(70 * 1024) }),
+    });
+    assert.equal((await route(oversized)).status, 413);
     const response = await route(request(payloads[index]));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store, private');
     assert.doesNotMatch(await response.text(), /activation|bearer|purchaseInputs/);
   }
+  assert.equal(
+    (
+      await proxyCustomerWalletPost(
+        new NextRequest('http://localhost:3000/api/customer/wallet/topups', {
+          method: 'POST',
+          headers: {
+            origin: 'https://evil.example',
+            'content-type': 'application/json',
+            cookie,
+            'x-csrf-token': session.csrfToken,
+          },
+          body: '{}',
+        }),
+        'wallet/topups',
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await proxyCustomerWalletPost(
+        new NextRequest('http://localhost:3000/api/customer/wallet/topups', {
+          method: 'POST',
+          headers: {
+            origin: 'http://localhost:3000',
+            'content-type': 'application/json',
+            cookie,
+            'x-csrf-token': session.csrfToken,
+          },
+          body: JSON.stringify({ pad: 'b'.repeat(70 * 1024) }),
+        }),
+        'wallet/topups',
+      )
+    ).status,
+    413,
+  );
+  assert.equal(
+    (
+      await proxyCustomerDownload(
+        new NextRequest('http://localhost:3000/api/customer/orders/SS123/download', {
+          method: 'POST',
+          headers: {
+            origin: 'https://evil.example',
+            cookie,
+            'x-csrf-token': session.csrfToken,
+          },
+        }),
+        'SS123',
+      )
+    ).status,
+    403,
+  );
   assert.equal(calls, 2);
 });

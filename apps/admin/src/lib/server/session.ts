@@ -10,7 +10,7 @@ import {
 } from '@sumistore/admin-server';
 import { createRuntimePool } from '@sumistore/database/pool';
 import { NextRequest } from 'next/server';
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import './workspace-env';
 
 /* -------------------------------------------------------------------------- */
@@ -29,10 +29,12 @@ let testAuthProvider: TestAuthProvider | null = null;
 let testSessionStore: AdminSessionStore | null = null;
 
 export function setTestAuthProvider(provider: TestAuthProvider | null) {
+  if (process.env.NODE_ENV === 'production') throw new Error('TEST_HOOK_FORBIDDEN');
   testAuthProvider = provider;
 }
 
 export function setTestSessionStore(store: AdminSessionStore | null) {
+  if (process.env.NODE_ENV === 'production') throw new Error('TEST_HOOK_FORBIDDEN');
   testSessionStore = store;
 }
 
@@ -221,7 +223,9 @@ export async function getSessionCsrfToken(request: NextRequest | Request): Promi
   if (!record || record.revokedAt !== null || record.expiresAt <= Date.now()) return null;
 
   const candidateHash = digestSha256(csrfCookie);
-  return candidateHash === record.csrfTokenHash ? csrfCookie : null;
+  const actual = Buffer.from(candidateHash, 'utf8');
+  const expected = Buffer.from(record.csrfTokenHash, 'utf8');
+  return actual.length === expected.length && timingSafeEqual(actual, expected) ? csrfCookie : null;
 }
 
 /* -------------------------------------------------------------------------- */

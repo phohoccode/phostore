@@ -17,6 +17,7 @@ import { useScrollLock } from '@/lib/scroll-lock';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { StatusBadge, type BadgeTone } from '@/components/Badge';
 import { formatShortDateTimeVi } from '@/lib/formatters';
+import { safeAnnouncementCtaUrl } from '@/lib/product-description';
 import type { AnnouncementDto, AnnouncementKind } from '@sumistore/contracts';
 
 const KIND_META: Record<
@@ -160,21 +161,25 @@ export function AnnouncementDetailDrawer({
 
             {/* Sticky Actions Footer */}
             <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-              {announcement.ctaLabel && announcement.ctaUrl ? (
-                <Link
-                  href={announcement.ctaUrl}
-                  onClick={onClose}
-                  prefetch={false}
-                  target={announcement.ctaUrl.startsWith('http') ? '_blank' : undefined}
-                  rel={announcement.ctaUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs sm:text-sm transition-all"
-                >
-                  <span>{announcement.ctaLabel}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              ) : (
-                <div />
-              )}
+              {(() => {
+                const safeCtaUrl = safeAnnouncementCtaUrl(announcement.ctaUrl);
+                const isExternal = Boolean(safeCtaUrl && safeCtaUrl.startsWith('https://'));
+                return announcement.ctaLabel && safeCtaUrl ? (
+                  <Link
+                    href={safeCtaUrl}
+                    onClick={onClose}
+                    prefetch={false}
+                    target={isExternal ? '_blank' : undefined}
+                    rel={isExternal ? 'noopener noreferrer' : undefined}
+                    className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs sm:text-sm transition-all"
+                  >
+                    <span>{announcement.ctaLabel}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                ) : (
+                  <div />
+                );
+              })()}
 
               <button
                 type="button"

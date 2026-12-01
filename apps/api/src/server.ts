@@ -105,6 +105,8 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   const commonOptions = {
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 64 * 1024,
+    // Trust only loopback and private/Docker bridge proxies so X-Forwarded-For cannot be spoofed directly.
+    trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
     genReqId: (request: { headers: Record<string, unknown> }) => {
       const parsed = requestIdSchema.safeParse(request.headers['x-request-id']);
       return parsed.success ? parsed.data : randomUUID();

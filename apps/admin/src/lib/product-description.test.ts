@@ -8,6 +8,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import {
   isStandardMarkdown,
   isSafeUrl,
+  safeAnnouncementCtaUrl,
   normalizeProductDescription,
   cleanProductDescription,
 } from './product-description';
@@ -48,7 +49,9 @@ test('isSafeUrl allows safe protocols and rejects dangerous ones', () => {
   assert.equal(isSafeUrl('/products/chatgpt'), true);
   assert.equal(isSafeUrl('#warranty'), true);
 
-  // Dangerous protocols
+  // Dangerous protocols & protocol-relative URLs
+  assert.equal(isSafeUrl('//evil.example/phish'), false);
+  assert.equal(isSafeUrl('https:evil.example'), false);
   assert.equal(isSafeUrl('javascript:alert(document.cookie)'), false);
   assert.equal(isSafeUrl('JavaScript:void(0)'), false);
   assert.equal(isSafeUrl('data:text/html,<script>alert(1)</script>'), false);
@@ -57,6 +60,13 @@ test('isSafeUrl allows safe protocols and rejects dangerous ones', () => {
   assert.equal(isSafeUrl(''), false);
   assert.equal(isSafeUrl(null), false);
   assert.equal(isSafeUrl(undefined), false);
+
+  assert.equal(safeAnnouncementCtaUrl('/products?category=ai'), '/products?category=ai');
+  assert.equal(safeAnnouncementCtaUrl('https://phostore.shop/blog/upgrade'), 'https://phostore.shop/blog/upgrade');
+  assert.equal(safeAnnouncementCtaUrl('http://evil.example'), null);
+  assert.equal(safeAnnouncementCtaUrl('//evil.example'), null);
+  assert.equal(safeAnnouncementCtaUrl('javascript:alert(1)'), null);
+  assert.equal(safeAnnouncementCtaUrl('data:text/html,<script>alert(1)</script>'), null);
 });
 
 test('normalizeProductDescription handles empty, null, undefined, and whitespace', () => {
@@ -369,4 +379,15 @@ test('ExpandableProductDescription omits toggle for short content and renders co
   assert.match(longHtml, /max-height:320px/);
   assert.match(longHtml, /aria-expanded="false"/);
   assert.match(longHtml, />Xem thêm</);
+});
+
+test('MarkdownContent / ProductDescription strips external Markdown images and protocol-relative links', () => {
+  const html = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(ProductDescription, {
+      content: '![tracker](https://tracker.invalid/px.png)\n\nXem [tại đây](//evil.example/login)',
+    }),
+  );
+  assert.equal(html.includes('<img'), false);
+  assert.equal(html.includes('href="//evil.example'), false);
+  assert.match(html, />tại đây</);
 });

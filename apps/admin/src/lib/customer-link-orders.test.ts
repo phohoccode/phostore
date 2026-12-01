@@ -370,4 +370,54 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   await assert.rejects(fetchCustomerLinkOrderDetail(publicCode), errorStatus(401));
   await db.pool.query("UPDATE customer_order_links SET expires_at=now()-interval '1 second'");
   await assert.rejects(redeemCustomerLink(freshToken, csrf), errorStatus(410));
+
+  // Verify per-caller rate-limit isolation across different client IPs (prevents global 'web' DoS).
+  const prevHops = process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS;
+  process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS = '1';
+  try {
+    const isolatedLinks = await access.issueLinks('101', [publicCode]);
+    const validToken = new URL(isolatedLinks[publicCode]).hash.slice('#token='.length);
+    for (let i = 0; i < 20; i++) {
+      const spam = await redeem(
+        request('/api/customer/redeem', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-customer-csrf': csrf,
+            'x-forwarded-for': '198.51.100.10',
+          },
+          body: JSON.stringify({ token: 'invalid-token' }),
+        }),
+      );
+      assert.equal(spam.status, 410);
+    }
+    const blocked = await redeem(
+      request('/api/customer/redeem', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-customer-csrf': csrf,
+          'x-forwarded-for': '198.51.100.10',
+        },
+        body: JSON.stringify({ token: validToken }),
+      }),
+    );
+    assert.equal(blocked.status, 429);
+
+    const otherCaller = await redeem(
+      request('/api/customer/redeem', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-customer-csrf': csrf,
+          'x-forwarded-for': '198.51.100.11',
+        },
+        body: JSON.stringify({ token: validToken }),
+      }),
+    );
+    assert.equal(otherCaller.status, 200);
+  } finally {
+    if (prevHops === undefined) delete process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS;
+    else process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS = prevHops;
+  }
 });

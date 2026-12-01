@@ -293,3 +293,60 @@ test('concurrent HTTP requests attribute actual database work to their own summa
     await db.close();
   }
 });
+
+test('trustProxy isolates /webhooks/payos rate limits behind loopback/Docker proxy while ignoring spoofed public headers', async () => {
+  const app = createApi({ logger: quiet() });
+  try {
+    // 120 requests from one proxied client IP behind trusted loopback proxy exhaust its bucket only.
+    for (let i = 0; i < 120; i++) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/webhooks/payos',
+        remoteAddress: '127.0.0.1',
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+        payload: {},
+      });
+      assert.equal(res.statusCode, 503);
+    }
+    const limited = await app.inject({
+      method: 'POST',
+      url: '/webhooks/payos',
+      remoteAddress: '127.0.0.1',
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+      payload: {},
+    });
+    assert.equal(limited.statusCode, 429);
+
+    // Different proxied client IP via same loopback proxy is unaffected.
+    const otherProxied = await app.inject({
+      method: 'POST',
+      url: '/webhooks/payos',
+      remoteAddress: '127.0.0.1',
+      headers: { 'x-forwarded-for': '203.0.113.11' },
+      payload: {},
+    });
+    assert.equal(otherProxied.statusCode, 503);
+
+    // Public remoteAddress cannot spoof x-forwarded-for to evade its own IP bucket.
+    for (let i = 0; i < 120; i++) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/webhooks/payos',
+        remoteAddress: '198.51.100.77',
+        headers: { 'x-forwarded-for': `203.0.114.${i % 250}` },
+        payload: {},
+      });
+      assert.equal(res.statusCode, 503);
+    }
+    const spoofBlocked = await app.inject({
+      method: 'POST',
+      url: '/webhooks/payos',
+      remoteAddress: '198.51.100.77',
+      headers: { 'x-forwarded-for': '203.0.114.251' },
+      payload: {},
+    });
+    assert.equal(spoofBlocked.statusCode, 429);
+  } finally {
+    await app.close();
+  }
+});

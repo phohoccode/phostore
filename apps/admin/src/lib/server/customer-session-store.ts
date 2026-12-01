@@ -37,6 +37,12 @@ export type CustomerSessionWithBearer = {
 let pool: ReturnType<typeof createRuntimePool> | null = null;
 const requestSessions = new WeakMap<Request, Promise<CustomerSessionWithBearer | null>>();
 
+function constantTimeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a, 'utf8');
+  const right = Buffer.from(b, 'utf8');
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
 export function getCustomerAuthRepo(): CustomerIdentityRepository {
   if (!pool) {
     pool = createRuntimePool(process.env, { max: 5, connectionTimeoutMillis: 2000 }, 'admin');
@@ -164,7 +170,7 @@ async function readCustomerSession(
   let record = await repo.getSession(digestAuthToken(raw));
   if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) return null;
   const csrf = readCookieHeader(cookieHeader, CSRF_COOKIE);
-  if (!csrf || digestAuthToken(csrf) !== record.csrfTokenHash) return null;
+  if (!csrf || !constantTimeEqual(digestAuthToken(csrf), record.csrfTokenHash)) return null;
   let access = '';
   try {
     access = decryptAuthSecret(record.accessTokenCiphertext);
@@ -255,7 +261,7 @@ export async function revokeCustomerSession(
 export function assertCustomerCsrf(request: NextRequest): void {
   const cookie = request.cookies.get(CSRF_COOKIE)?.value;
   const header = request.headers.get('x-csrf-token');
-  if (!cookie || !header || cookie !== header) throw new Error('CSRF_INVALID');
+  if (!cookie || !header || !constantTimeEqual(cookie, header)) throw new Error('CSRF_INVALID');
 }
 
 export async function resetPasswordForSession(

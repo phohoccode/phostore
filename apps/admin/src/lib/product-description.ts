@@ -38,16 +38,31 @@ export function isStandardMarkdown(text: string | null | undefined): boolean {
 
 /**
  * Verifies if an URL is safe to render as a clickable link.
- * Blocks dangerous protocols like javascript:, data:, vbscript:, file:.
+ * Blocks dangerous protocols like javascript:, data:, vbscript:, file:, protocol-relative //, and malformed schemes.
  */
 export function isSafeUrl(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
-  // Safe protocols: https://, http://, mailto:, tel:, relative paths (/ or #)
-  if (/^(?:https?:|mailto:|tel:|\/|#)/i.test(trimmed)) {
-    return true;
+  if (!trimmed || /^\/\//.test(trimmed)) return false;
+  // Safe protocols: https://, http://, mailto:, tel:, single-slash relative paths (/foo) or #anchor
+  return /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(trimmed);
+}
+
+/** Ensures announcement CTA links stay either safe same-origin relative paths or clean https:// URLs. */
+export function safeAnnouncementCtaUrl(url: string | null | undefined): string | null {
+  if (!url || typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed || /^\/\//.test(trimmed)) return null;
+  if (/^\/(?!\/)/.test(trimmed)) {
+    return /^[A-Za-z][A-Za-z0-9+.-]*:/.test(trimmed) ? null : trimmed;
   }
-  return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 /**

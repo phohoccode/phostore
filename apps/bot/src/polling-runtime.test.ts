@@ -348,3 +348,129 @@ test(
     }
   },
 );
+
+test(
+  'per-chat 403 on non-private updates advances offset without crashing polling while getUpdates 409 stays fatal',
+  { timeout: 10000 },
+  async () => {
+    const { GrammyError } = await import('grammy');
+    const db = await isolatedTestDatabase();
+    const token = '12345:ISOLATED_GROUP_403_ONLY';
+    const repo = new CustomerRepository(db.pool, {
+      callbackSecret: 'isolated-group-403-secret-32-chars!',
+      maxAgeSeconds: 60,
+    });
+    const offsets: Array<number | undefined> = [];
+    let privateSends = 0;
+    let gets = 0;
+    const runtime = createBot({
+      token,
+      pollingEnabled: true,
+      updateMode: 'polling',
+      repository: repo,
+      acquirePolling: () => pollingLock(db.pool, token),
+    });
+    runtime.bot.api.config.use(async (_prev, method, payload) => {
+      if (method === 'getMe')
+        return {
+          ok: true,
+          result: { id: 12345, is_bot: true, first_name: 'Fixture', username: 'fixture_bot' },
+        } as never;
+      if (method === 'getWebhookInfo')
+        return { ok: true, result: { url: '', pending_update_count: 0 } } as never;
+      if (method === 'getUpdates') {
+        gets++;
+        const offset = (payload as { offset?: number } | undefined)?.offset;
+        offsets.push(offset);
+        if (gets === 1) {
+          return {
+            ok: true,
+            result: [
+              {
+                update_id: 50,
+                message: {
+                  message_id: 1,
+                  date: 1,
+                  chat: { id: -100999, type: 'supergroup', title: 'Blocked' },
+                  from: { id: 202, is_bot: false, first_name: 'GroupUser' },
+                  text: '/start',
+                },
+              },
+              {
+                update_id: 51,
+                message: {
+                  message_id: 2,
+                  date: 1,
+                  chat: { id: 303, type: 'private', first_name: 'PrivateUser' },
+                  from: { id: 303, is_bot: false, first_name: 'PrivateUser' },
+                  text: '/start',
+                  entities: [{ offset: 0, length: 6, type: 'bot_command' }],
+                },
+              },
+            ],
+          } as never;
+        }
+        runtime.stopPolling();
+        return { ok: true, result: [] } as never;
+      }
+      if (method === 'sendMessage') {
+        const chatId = Number((payload as { chat_id?: number | string }).chat_id);
+        if (chatId === -100999) {
+          throw new GrammyError(
+            'Call failed',
+            { ok: false, error_code: 403, description: 'Forbidden: bot was kicked from the supergroup chat' },
+            'sendMessage',
+            payload as Record<string, unknown>,
+          );
+        }
+        privateSends++;
+        return {
+          ok: true,
+          result: { message_id: 10, date: 1, chat: { id: 303, type: 'private' }, text: '' },
+        } as never;
+      }
+      throw new Error(`UNEXPECTED_METHOD_${method}`);
+    });
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+      await runtime.startPolling();
+      assert.equal(privateSends, 1);
+      assert.deepEqual(offsets, [undefined, 52]);
+    } finally {
+      console.warn = originalWarn;
+      runtime.stopPolling();
+      await db.close();
+    }
+
+    const conflictRuntime = createBot({
+      token: '12345:CONFLICT',
+      pollingEnabled: true,
+      updateMode: 'polling',
+      repository: {} as never,
+      acquirePolling: async () => async () => {},
+    });
+    conflictRuntime.bot.api.config.use(async (_prev, method, payload) => {
+      if (method === 'getMe')
+        return {
+          ok: true,
+          result: { id: 12345, is_bot: true, first_name: 'Fixture', username: 'fixture_bot' },
+        } as never;
+      if (method === 'getWebhookInfo')
+        return { ok: true, result: { url: '', pending_update_count: 0 } } as never;
+      if (method === 'getUpdates') {
+        throw new GrammyError(
+          'Conflict',
+          { ok: false, error_code: 409, description: 'Conflict: terminated by other getUpdates request' },
+          'getUpdates',
+          payload as Record<string, unknown>,
+        );
+      }
+      throw new Error(`UNEXPECTED_${method}`);
+    });
+    await assert.rejects(
+      conflictRuntime.startPolling(),
+      /TELEGRAM_POLLING_CONFLICT_OR_UNAUTHORIZED/,
+    );
+  },
+);

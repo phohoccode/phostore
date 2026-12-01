@@ -11,6 +11,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
+import { safeAnnouncementCtaUrl } from '@/lib/product-description';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { Portal } from '../Portal';
 import { MarkdownContent } from '../MarkdownContent';
@@ -205,16 +206,19 @@ export function AnnouncementModal() {
               Đã hiểu
             </button>
 
-            {modalAnnouncement.ctaLabel && modalAnnouncement.ctaUrl && (
-              <Link
-                href={modalAnnouncement.ctaUrl}
-                onClick={handleClose}
-                className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
-              >
-                <span>{modalAnnouncement.ctaLabel}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            )}
+            {(() => {
+              const safeCtaUrl = safeAnnouncementCtaUrl(modalAnnouncement.ctaUrl);
+              return modalAnnouncement.ctaLabel && safeCtaUrl ? (
+                <Link
+                  href={safeCtaUrl}
+                  onClick={handleClose}
+                  className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+                >
+                  <span>{modalAnnouncement.ctaLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              ) : null;
+            })()}
           </div>
         </div>
       </div>

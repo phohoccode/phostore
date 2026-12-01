@@ -92,8 +92,11 @@ function open(value: string, key: Buffer): string {
   const [version, ivText, tagText, ciphertextText] = value.split('.');
   if (version !== 'v1' || !ivText || !tagText || !ciphertextText)
     throw new Error('ADMIN_SESSION_CIPHERTEXT_INVALID');
-  const decipher = createDecipheriv('aes-256-gcm', key, unb64(ivText));
-  decipher.setAuthTag(unb64(tagText));
+  const iv = unb64(ivText);
+  const tag = unb64(tagText);
+  if (iv.length !== 12 || tag.length !== 16) throw new Error('ADMIN_SESSION_CIPHERTEXT_INVALID');
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(unb64(ciphertextText)), decipher.final()]).toString('utf8');
 }
 function cookieValue(header: string | null | undefined, name: string): string | null {

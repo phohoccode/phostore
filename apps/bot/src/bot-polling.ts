@@ -34,6 +34,8 @@ export function createPollingRuntime(
         // Menu changes belong to the explicit audited Admin sync, never startup.
         let offset: number | undefined;
         let failures = 0;
+        let lastFailedUpdateId: number | undefined;
+        let sameUpdateFailures = 0;
         console.log(
           JSON.stringify({
             service: 'bot',
@@ -148,8 +150,46 @@ export function createPollingRuntime(
             await options.pollingHealth?.(true);
             for (const update of updates) {
               if (controller.signal.aborted) break;
-              await bot.handleUpdate(update);
-              offset = update.update_id + 1;
+              try {
+                await bot.handleUpdate(update);
+                lastFailedUpdateId = undefined;
+                sameUpdateFailures = 0;
+                offset = update.update_id + 1;
+              } catch (updateError) {
+                if (controller.signal.aborted) break;
+                // Per-chat Telegram API errors (e.g. 403 bot blocked/kicked or 400 bad chat rights)
+                // belong to a single update and must never crash polling or freeze the offset.
+                if (updateError instanceof GrammyError && [400, 403, 404].includes(updateError.error_code)) {
+                  console.warn(
+                    JSON.stringify({
+                      service: 'bot',
+                      code: 'UPDATE_DELIVERY_REJECTED',
+                      httpStatus: updateError.error_code,
+                    }),
+                  );
+                  lastFailedUpdateId = undefined;
+                  sameUpdateFailures = 0;
+                  offset = update.update_id + 1;
+                } else {
+                  sameUpdateFailures =
+                    lastFailedUpdateId === update.update_id ? sameUpdateFailures + 1 : 1;
+                  lastFailedUpdateId = update.update_id;
+                  console.error(
+                    JSON.stringify({
+                      service: 'bot',
+                      code: 'UPDATE_HANDLE_FAILED',
+                      attempts: sameUpdateFailures,
+                    }),
+                  );
+                  if (sameUpdateFailures >= 2) {
+                    lastFailedUpdateId = undefined;
+                    sameUpdateFailures = 0;
+                    offset = update.update_id + 1;
+                  } else {
+                    throw updateError;
+                  }
+                }
+              }
               await options.pollingHealth?.(true);
             }
           } catch (error) {

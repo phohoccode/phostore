@@ -148,6 +148,18 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         else await navigation.retire(ctx, previous.messageId, phaseFor(ctx));
       }
     });
+  bot.catch((botError) => {
+    const trace = traces.get(botError.ctx);
+    if (trace) trace.outcome = 'handler_error';
+    console.error(
+      JSON.stringify({
+        service: 'bot',
+        code: 'UPDATE_FAILED',
+        correlationId: trace?.correlationId,
+        updateKind: updateKind(botError.ctx),
+      }),
+    );
+  });
   bot.use(async (ctx, next) => {
     const startedAt = Date.now();
     const trace = { correlationId: randomUUID(), outcome: 'completed' };
@@ -182,15 +194,40 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       );
     }
   });
+  bot.catch((botError) => {
+    const trace = traces.get(botError.ctx);
+    if (trace) trace.outcome = 'handler_error';
+    console.error(
+      JSON.stringify({
+        service: 'bot',
+        code: 'UPDATE_FAILED',
+        correlationId: trace?.correlationId,
+        updateKind: updateKind(botError.ctx),
+      }),
+    );
+  });
   bot.use(async (ctx, next) => {
     if (options.testMode && !allowed.has(String(ctx.from?.id ?? ''))) return;
     if (!ctx.from || ctx.from.is_bot) return;
     if (ctx.chat?.type !== 'private') {
       if (!options.testMode) {
-        await acknowledge(ctx, phaseFor(ctx));
-        await show(ctx, {
-          ...ui.privateOnly(),
-        });
+        try {
+          await acknowledge(ctx, phaseFor(ctx));
+          await show(ctx, {
+            ...ui.privateOnly(),
+          });
+        } catch {
+          const trace = traces.get(ctx);
+          if (trace) trace.outcome = 'private_only_failed';
+          console.warn(
+            JSON.stringify({
+              service: 'bot',
+              code: 'PRIVATE_NOTICE_FAILED',
+              correlationId: trace?.correlationId,
+              updateKind: updateKind(ctx),
+            }),
+          );
+        }
       }
       return;
     }

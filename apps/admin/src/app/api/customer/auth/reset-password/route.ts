@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   assertCustomerCsrf,
   authErrorResponse,
+  enforceCustomerRateLimit,
   resetPasswordForSession,
 } from '@/lib/server/customer-auth';
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,7 @@ export async function POST(request: NextRequest) {
   try {
     assertCustomerCsrf(request);
     const body = await readCustomerAuthJson(request);
+    await enforceCustomerRateLimit(request, 'reset-password');
     if (
       typeof body?.password !== 'string' ||
       body.password.length < 8 ||

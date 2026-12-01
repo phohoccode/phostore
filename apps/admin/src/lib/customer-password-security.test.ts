@@ -163,3 +163,102 @@ test('OAuth security card messaging accurately targets user providers without ha
     { type: 'PASSWORD_FORM' },
   );
 });
+
+test('crypto & test-hook hardening rejects short GCM tags and production test hook calls', async () => {
+  const { encryptAuthSecret, decryptAuthSecret } = await import('./server/customer-session-crypto');
+  const { setTestAuthProvider, setTestSessionStore } = await import('./server/session');
+
+  const sealed = encryptAuthSecret('secret-token-value');
+  const [ivRaw, , bodyRaw] = sealed.split('.');
+  const shortTag = Buffer.alloc(12, 1).toString('base64url');
+  assert.throws(() => decryptAuthSecret(`${ivRaw}.${shortTag}.${bodyRaw}`), /SESSION_INVALID/);
+
+  const prevEnv = process.env.NODE_ENV;
+  Object.assign(process.env, { NODE_ENV: 'production' });
+  try {
+    assert.throws(() => setTestAuthProvider(null), /TEST_HOOK_FORBIDDEN/);
+    assert.throws(() => setTestSessionStore(null), /TEST_HOOK_FORBIDDEN/);
+  } finally {
+    Object.assign(process.env, { NODE_ENV: prevEnv });
+  }
+});
+
+test('POST /api/customer/auth/reset-password rate limits repeated password change attempts', async (t) => {
+  const { randomBytes, randomUUID } = await import('node:crypto');
+  const { NextRequest, NextResponse } = await import('next/server');
+  const { isolatedTestDatabase } = await import('@sumistore/database');
+  const { localDatabaseUrl } = await import('@sumistore/database/pool');
+  const { createCustomerSession } = await import('./server/customer-auth');
+  const { POST: resetPassword } = await import('../app/api/customer/auth/reset-password/route');
+
+  const db = await isolatedTestDatabase();
+  const keys = [
+    'DATABASE_URL',
+    'APP_ENV',
+    'NODE_ENV',
+    'CUSTOMER_WEB_BASE_URL',
+    'CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64',
+    'CUSTOMER_AUTH_TRUSTED_PROXY_HOPS',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+  ];
+  const prev = new Map(keys.map((k) => [k, process.env[k]]));
+  const origFetch = globalThis.fetch;
+  t.after(async () => {
+    globalThis.fetch = origFetch;
+    for (const [k, v] of prev) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    await db.close();
+  });
+  const url = new URL(localDatabaseUrl());
+  url.searchParams.set('options', `-c search_path=${db.schema},public`);
+  Object.assign(process.env, {
+    DATABASE_URL: url.toString(),
+    APP_ENV: 'test',
+    NODE_ENV: 'test',
+    CUSTOMER_WEB_BASE_URL: 'https://shop.example.test',
+    CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: randomBytes(32).toString('base64'),
+    CUSTOMER_AUTH_TRUSTED_PROXY_HOPS: '1',
+    SUPABASE_URL: 'https://audit.supabase.co',
+    SUPABASE_ANON_KEY: 'synthetic-key',
+  });
+  globalThis.fetch = async () => Response.json({}, { status: 200 });
+  const res = NextResponse.json({});
+  const sess = await createCustomerSession(
+    res,
+    {
+      access_token: 'synthetic-access',
+      refresh_token: 'synthetic-refresh',
+      expires_in: 3600,
+      user: { id: randomUUID(), email: 'rl@example.test', email_confirmed_at: new Date().toISOString() },
+    },
+    null,
+    undefined,
+    true,
+  );
+  let sessionToken = res.cookies.get('customer_auth_session')!.value;
+  const send = () =>
+    resetPassword(
+      new NextRequest('https://shop.example.test/api/customer/auth/reset-password', {
+        method: 'POST',
+        headers: {
+          origin: 'https://shop.example.test',
+          'content-type': 'application/json',
+          'x-forwarded-for': '203.0.113.99',
+          cookie: `customer_auth_session=${sessionToken}; customer_auth_csrf=${sess.csrfToken}`,
+          'x-csrf-token': sess.csrfToken,
+        },
+        body: JSON.stringify({ password: 'new-password-123' }),
+      }),
+    );
+  for (let i = 0; i < 12; i++) {
+    const attempt = await send();
+    assert.equal(attempt.status, 200);
+    sessionToken = attempt.cookies.get('customer_auth_session')?.value ?? sessionToken;
+  }
+  const blocked = await send();
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).error.code, 'AUTH_RATE_LIMITED');
+});

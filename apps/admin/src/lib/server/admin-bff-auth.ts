@@ -8,7 +8,32 @@ import {
 import { validateExactOrigin } from './admin-bff-policy';
 import { readAdminJson, AdminBffRequestError } from './admin-bff-json';
 import { errorResponse, successResponse } from './admin-bff-response';
-import { assertCustomerRateLimit, customerRateLimitKey } from './customer-auth';
+import {
+  assertCustomerRateLimit,
+  customerRateLimitKey,
+  digestAuthToken,
+  enforceCustomerRateLimit,
+  getCustomerAuthRepo,
+} from './customer-auth';
+
+async function enforceAdminLoginRateLimit(request: NextRequest, email: string): Promise<void> {
+  const ipKey = customerRateLimitKey(request, 'admin-login');
+  const emailKey = `admin-login-email:${digestAuthToken(email.trim().toLowerCase())}`;
+  if (process.env.DATABASE_URL) {
+    try {
+      await enforceCustomerRateLimit(request, 'admin-login', 12);
+      await getCustomerAuthRepo().consumeRateLimit(emailKey, 12);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      if (code === 'AUTH_RATE_LIMITED' || code === 'AUTH_PROXY_CONFIG_INVALID') throw error;
+      throw new Error('AUTH_DATABASE_UNAVAILABLE');
+    }
+    return;
+  }
+  if (process.env.NODE_ENV === 'production') throw new Error('AUTH_DATABASE_UNAVAILABLE');
+  assertCustomerRateLimit(ipKey);
+  assertCustomerRateLimit(emailKey);
+}
 
 export async function dispatchAdminAuth(
   request: NextRequest,
@@ -76,7 +101,7 @@ export async function dispatchAdminAuth(
       if (rememberMe !== undefined && typeof rememberMe !== 'boolean') {
         return errorResponse(400, 'INVALID_SESSION_PREFERENCE', requestId);
       }
-      assertCustomerRateLimit(customerRateLimitKey(request, 'admin-login'));
+      await enforceAdminLoginRateLimit(request, email);
       const loginResult = await authenticateAndEstablishSession({ email, password, rememberMe });
 
       const responseHeaders = new Headers();

@@ -5,6 +5,7 @@ import {
   getCustomerSessionWithBearerToken,
   isCustomerSessionCsrfValid,
 } from './customer-auth';
+import { assertCustomerAuthOrigin, customerProxyGuardError } from './customer-auth-request';
 import './workspace-env';
 
 const API_ORIGIN =
@@ -43,7 +44,9 @@ export async function proxyCustomerApi(request: NextRequest, path: string): Prom
           : {}),
       },
     });
-  } catch {
+  } catch (error) {
+    const guard = customerProxyGuardError(error);
+    if (guard) return NextResponse.json({ error: { code: guard.code } }, { status: guard.status, headers });
     return NextResponse.json(
       { error: { code: 'CUSTOMER_API_UNAVAILABLE' } },
       { status: 503, headers },
@@ -56,6 +59,7 @@ export async function proxyCustomerDownload(
   publicCode: string,
 ): Promise<NextResponse> {
   try {
+    assertCustomerAuthOrigin(request);
     const authenticated = await getCustomerSessionWithBearerToken(request);
     if (!authenticated)
       return NextResponse.json(
@@ -122,7 +126,9 @@ export async function proxyCustomerDownload(
           : {}),
       },
     });
-  } catch {
+  } catch (error) {
+    const guard = customerProxyGuardError(error);
+    if (guard) return NextResponse.json({ error: { code: guard.code } }, { status: guard.status, headers });
     return NextResponse.json(
       { error: { code: 'CUSTOMER_API_UNAVAILABLE' } },
       { status: 503, headers },

@@ -4,6 +4,12 @@ import {
   getCustomerSessionWithBearerToken,
   isCustomerSessionCsrfValid,
 } from './customer-auth';
+import {
+  CUSTOMER_PROXY_MAX_BODY_BYTES,
+  assertCustomerAuthOrigin,
+  customerProxyGuardError,
+  readBoundedCustomerBody,
+} from './customer-auth-request';
 import './workspace-env';
 
 const API_ORIGIN =
@@ -15,11 +21,13 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/**
- * Proxy POST /checkout/quote to Fastify API V1
- */
-export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResponse> {
+async function proxyCheckoutPost(
+  request: NextRequest,
+  path: '/checkout/quote' | '/checkout',
+  timeoutMs: number,
+): Promise<NextResponse> {
   try {
+    assertCustomerAuthOrigin(request);
     const authenticated = await getCustomerSessionWithBearerToken(request);
     if (!authenticated)
       return NextResponse.json(
@@ -33,8 +41,8 @@ export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResp
         { status: 403, headers },
       );
 
-    const payload = await request.text();
-    const target = new URL('/checkout/quote', API_ORIGIN);
+    const payload = await readBoundedCustomerBody(request, CUSTOMER_PROXY_MAX_BODY_BYTES);
+    const target = new URL(path, API_ORIGIN);
 
     const res = await fetch(target, {
       method: 'POST',
@@ -45,7 +53,7 @@ export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResp
       },
       body: payload,
       cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     const body = await res.text();
@@ -60,7 +68,9 @@ export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResp
         ...(res.headers.get('retry-after') ? { 'Retry-After': res.headers.get('retry-after')! } : {}),
       },
     });
-  } catch {
+  } catch (error) {
+    const guard = customerProxyGuardError(error);
+    if (guard) return NextResponse.json({ error: { code: guard.code } }, { status: guard.status, headers });
     return NextResponse.json(
       { error: { code: 'WEBSITE_CHECKOUT_UNAVAILABLE' } },
       { status: 503, headers },
@@ -69,56 +79,17 @@ export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResp
 }
 
 /**
+ * Proxy POST /checkout/quote to Fastify API V1
+ */
+export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResponse> {
+  return proxyCheckoutPost(request, '/checkout/quote', 5000);
+}
+
+/**
  * Proxy POST /checkout to Fastify API V1
  */
 export async function proxyCreateCheckout(request: NextRequest): Promise<NextResponse> {
-  try {
-    const authenticated = await getCustomerSessionWithBearerToken(request);
-    if (!authenticated)
-      return NextResponse.json(
-        { error: { code: 'CUSTOMER_AUTH_REQUIRED' } },
-        { status: 401, headers },
-      );
-    const { session, bearerToken } = authenticated;
-    if (!isCustomerSessionCsrfValid(session, request.headers.get('x-csrf-token')))
-      return NextResponse.json(
-        { error: { code: 'CUSTOMER_CSRF_INVALID' } },
-        { status: 403, headers },
-      );
-
-    const payload = await request.text();
-    const target = new URL('/checkout', API_ORIGIN);
-
-    const res = await fetch(target, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${bearerToken}`,
-        'content-type': 'application/json',
-        accept: 'application/json',
-      },
-      body: payload,
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    });
-
-    const body = await res.text();
-    return new NextResponse(body, {
-      status: res.status,
-      headers: {
-        ...headers,
-        'content-type': res.headers.get('content-type') || 'application/json',
-        ...(res.headers.get('x-request-id')
-          ? { 'x-request-id': res.headers.get('x-request-id')! }
-          : {}),
-        ...(res.headers.get('retry-after') ? { 'Retry-After': res.headers.get('retry-after')! } : {}),
-      },
-    });
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'WEBSITE_CHECKOUT_UNAVAILABLE' } },
-      { status: 503, headers },
-    );
-  }
+  return proxyCheckoutPost(request, '/checkout', 8000);
 }
 
 /**

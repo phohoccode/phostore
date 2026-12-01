@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Info, Sparkles, AlertTriangle, AlertCircle, X, ArrowRight, Megaphone } from 'lucide-react';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
+import { safeAnnouncementCtaUrl } from '@/lib/product-description';
 import type { AnnouncementKind } from '@sumistore/contracts';
 import { AnnouncementMarquee } from './announcement-marquee';
 
@@ -57,6 +58,7 @@ export function AnnouncementBar() {
   const kind = activeBarAnnouncement.kind;
   const config = KIND_CONFIG[kind] || KIND_CONFIG.INFO;
   const Icon = config.icon;
+  const safeCtaUrl = safeAnnouncementCtaUrl(activeBarAnnouncement.ctaUrl);
 
   return (
     <div
@@ -77,7 +79,7 @@ export function AnnouncementBar() {
               {activeBarAnnouncement.body && (
                 <span className="text-slate-600">— {activeBarAnnouncement.body}</span>
               )}
-              {activeBarAnnouncement.ctaLabel && activeBarAnnouncement.ctaUrl &&
+              {activeBarAnnouncement.ctaLabel && safeCtaUrl &&
                 (duplicate ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-xs text-brand-700 underline underline-offset-2">
                     <span>{activeBarAnnouncement.ctaLabel}</span>
@@ -85,7 +87,7 @@ export function AnnouncementBar() {
                   </span>
                 ) : (
                   <Link
-                    href={activeBarAnnouncement.ctaUrl}
+                    href={safeCtaUrl}
                     className="inline-flex items-center gap-1 font-semibold text-xs text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors"
                   >
                     <span>{activeBarAnnouncement.ctaLabel}</span>
@@ -98,9 +100,9 @@ export function AnnouncementBar() {
 
         {/* Fixed Right Actions: CTA Link & Close Button */}
         <div className="flex items-center gap-2 shrink-0 z-10">
-          {activeBarAnnouncement.ctaLabel && activeBarAnnouncement.ctaUrl && (
+          {activeBarAnnouncement.ctaLabel && safeCtaUrl && (
             <Link
-              href={activeBarAnnouncement.ctaUrl}
+              href={safeCtaUrl}
               className="control-compact hidden sm:inline-flex items-center gap-1 font-semibold text-xs text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors px-2 hover:bg-black/5 justify-center"
             >
               <span>{activeBarAnnouncement.ctaLabel}</span>

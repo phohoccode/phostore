@@ -43,7 +43,7 @@ export const sharedMarkdownComponents: Components = {
       return <span className="font-medium text-slate-700 dark:text-slate-300">{children}</span>;
     }
 
-    const isExternal = Boolean(href && /^(?:https?:|\/\/)/i.test(href));
+    const isExternal = Boolean(href && /^https?:\/\//i.test(href));
 
     return (
       <a
@@ -230,7 +230,25 @@ export const sharedMarkdownComponents: Components = {
   hr({ ...props }) {
     return <hr className="my-4 border-slate-200 dark:border-slate-800" {...props} />;
   },
+
+  img() {
+    return null;
+  },
 };
+
+type HastNode = { type: string; tagName?: string; children?: HastNode[] };
+function stripImageNodes(node: HastNode): void {
+  if (!Array.isArray(node.children)) return;
+  node.children = node.children.filter(
+    (child) => !(child.type === 'element' && child.tagName === 'img'),
+  );
+  for (const child of node.children) stripImageNodes(child);
+}
+function rehypeStripImages() {
+  return (tree: HastNode) => {
+    stripImageNodes(tree);
+  };
+}
 
 /**
  * Universal Markdown Content Renderer
@@ -272,7 +290,7 @@ export function MarkdownContent({
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeSanitize]}
+        rehypePlugins={[rehypeSanitize, rehypeStripImages]}
         components={activeComponents}
       >
         {normalized}
