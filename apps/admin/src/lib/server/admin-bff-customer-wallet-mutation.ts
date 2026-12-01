@@ -1,7 +1,7 @@
 import type { NextResponse } from 'next/server';
+import { isValidWalletRefundOrderRef } from '@sumistore/contracts';
 import type { AdminBffMutationContext } from './admin-bff-context';
 import { readAdminJson } from './admin-bff-json';
-import { uuidPattern } from './admin-bff-validation';
 import { requireSession } from './session';
 import './workspace-env';
 
@@ -27,8 +27,8 @@ export async function dispatchCustomerWalletMutation(
         return errorResponse(403, 'OWNER_REQUIRED', requestId);
       }
 
-      const id = path[2];
-      if (!uuidPattern.test(id)) {
+      const id = decodeURIComponent(path[2]);
+      if (!isValidWalletRefundOrderRef(id)) {
         return errorResponse(400, 'INVALID_ORDER_ID', requestId);
       }
 
@@ -38,7 +38,8 @@ export async function dispatchCustomerWalletMutation(
       }
 
       const body = (await readAdminJson(request)) as { reason?: unknown } | null;
-      if (!body || typeof body.reason !== 'string' || body.reason.trim().length < 3) {
+      const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 3 || reason.length > 500) {
         return errorResponse(422, 'INVALID_WALLET_REFUND', requestId);
       }
 
@@ -51,7 +52,7 @@ export async function dispatchCustomerWalletMutation(
             'content-type': 'application/json',
             accept: 'application/json',
           },
-          body: JSON.stringify({ reason: body.reason.trim() }),
+          body: JSON.stringify({ reason }),
           cache: 'no-store',
           signal: AbortSignal.timeout(8000),
         });

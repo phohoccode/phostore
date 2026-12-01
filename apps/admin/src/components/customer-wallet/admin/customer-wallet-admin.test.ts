@@ -211,7 +211,7 @@ describe('CustomerWalletRefundTab', () => {
       }),
     );
     assert.match(markup, /Hoàn tiền đơn hàng vào ví khách hàng/);
-    assert.match(markup, /Mã đơn hàng \(36 ký tự\)/);
+    assert.match(markup, /Mã đơn hàng \(SS\.\.\. hoặc UUID 36 ký tự\)/);
     assert.match(markup, /Lý do hoàn tiền/);
     assert.match(markup, /Lưu ý trước khi hoàn tiền/);
     assert.match(markup, /Chỉ áp dụng đơn mua bằng ví/);

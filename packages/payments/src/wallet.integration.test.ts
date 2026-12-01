@@ -325,8 +325,9 @@ test('WALLET checkout rolls back a failed outbox write and refunds a definitive 
   assert.equal(Number((await db.pool.query('SELECT available_balance_vnd FROM customer_wallets WHERE customer_id=$1', [customerId])).rows[0].available_balance_vnd), 25000);
   assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE customer_id=$1 AND operation_type='WALLET_PAYMENT'", [customerId])).rows[0].n, 1);
   assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM orders WHERE customer_id=$1 AND payment_provider='WALLET'", [customerId])).rows[0].n, 1);
-  const order = (await db.pool.query('SELECT id,supplier_product_snapshot FROM orders WHERE customer_id=$1', [customerId])).rows[0];
+  const order = (await db.pool.query('SELECT id,public_code,supplier_product_snapshot FROM orders WHERE customer_id=$1', [customerId])).rows[0];
   const refund = () => engine.refundWalletOrder(order.id, 'test-owner', 'Supplier confirmed no purchase');
+  await assert.rejects(engine.refundWalletOrder(randomUUID(), 'test-owner', 'Missing order'), { code: 'ORDER_NOT_FOUND' });
   await db.pool.query("UPDATE orders SET purchase_state='QUEUED' WHERE id=$1", [order.id]);
   await db.pool.query("UPDATE orders SET purchase_state='PURCHASING' WHERE id=$1", [order.id]);
   await db.pool.query("UPDATE orders SET purchase_state='RECONCILING' WHERE id=$1", [order.id]);
@@ -337,7 +338,10 @@ test('WALLET checkout rolls back a failed outbox write and refunds a definitive 
   await assert.rejects(refund, { code: 'REFUND_NOT_ELIGIBLE' });
   await db.pool.query("UPDATE supplier_purchases SET state='FAILED' WHERE order_id=$1", [order.id]);
   await db.pool.query("UPDATE orders SET purchase_state='PURCHASE_FAILED' WHERE id=$1", [order.id]);
-  const refunds = await Promise.all(Array.from({ length: 5 }, refund));
+  const refunds = await Promise.all([
+    engine.refundWalletOrder(String(order.public_code).toLowerCase(), 'test-owner', 'Supplier confirmed no purchase'),
+    ...Array.from({ length: 4 }, refund),
+  ]);
   assert.equal(new Set(refunds.map((result) => result.id)).size, 1);
   assert.equal((await db.pool.query(
     "SELECT count(*)::int AS n FROM audit_logs WHERE action='WALLET_REFUND' AND aggregate_id=$1",

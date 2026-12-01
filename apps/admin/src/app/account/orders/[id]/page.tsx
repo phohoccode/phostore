@@ -647,31 +647,6 @@ export default function OrderDetailPage() {
                 )}
               </div>
             )}
-
-            {/* 5. Flat Section: Customer Support Assistance */}
-            <div className="pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none bg-[#2AABEE]/10 text-[#0088cc]">
-                  <HelpCircle className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900">Cần hỗ trợ về đơn hàng này?</h4>
-                  <p className="text-[11px] text-slate-500">
-                    Đội ngũ PhoStore sẵn sàng giải quyết sự cố 24/7 qua Telegram.
-                  </p>
-                </div>
-              </div>
-
-              <a
-                href={supportTelegramUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="control inline-flex items-center justify-center gap-1.5 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white hover:bg-[#229ED9] transition shrink-0 self-start sm:self-auto"
-              >
-                <Send className="h-3 w-3" />
-                <span>Hỗ trợ Telegram</span>
-              </a>
-            </div>
           </div>
 
           {/* RIGHT COLUMN: Consolidated Sticky Payment & VietQR Panel */}

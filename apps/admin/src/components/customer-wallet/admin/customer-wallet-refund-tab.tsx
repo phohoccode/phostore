@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { isValidWalletRefundOrderRef } from '@sumistore/contracts';
 import {
   RotateCcw,
   CheckCircle2,
@@ -21,8 +22,6 @@ interface CustomerWalletRefundTabProps {
   onNavigateToLedger?: () => void;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function CustomerWalletRefundTab({
   csrfToken,
   onRefundSuccess,
@@ -38,8 +37,8 @@ export function CustomerWalletRefundTab({
 
   const cleanOrderId = orderId.trim();
   const cleanReason = reason.trim();
-  const isOrderIdValid = UUID_REGEX.test(cleanOrderId);
-  const isReasonValid = cleanReason.length >= 5;
+  const isOrderIdValid = isValidWalletRefundOrderRef(cleanOrderId);
+  const isReasonValid = cleanReason.length >= 3 && cleanReason.length <= 500;
   const isFormValid = isOrderIdValid && isReasonValid;
 
   const handlePasteClipboard = async () => {
@@ -88,19 +87,26 @@ export function CustomerWalletRefundTab({
         if (!friendly) {
           switch (code) {
             case 'WALLET_ADMIN_UNAVAILABLE':
-              friendly = 'Dịch vụ ví tạm thời không khả dụng trên hệ thống.';
+            case 'WALLET_DISABLED':
+              friendly = 'Dịch vụ ví tạm thời chưa bật hoặc không khả dụng trên hệ thống.';
+              break;
+            case 'OWNER_REQUIRED':
+              friendly = 'Chỉ chủ cửa hàng (OWNER) mới được phép hoàn tiền vào ví khách hàng.';
               break;
             case 'ORDER_NOT_FOUND':
               friendly = 'Không tìm thấy đơn hàng với mã đã nhập.';
               break;
-            case 'INVALID_ORDER_STATE':
-              friendly = 'Đơn hàng không ở trạng thái đủ điều kiện hoàn tiền ví.';
+            case 'REFUND_NOT_ELIGIBLE':
+              friendly =
+                'Đơn hàng chưa đủ điều kiện hoàn tiền ví (chỉ áp dụng đơn thanh toán bằng Ví đã xác nhận mua nguồn thất bại và chưa giao hàng).';
               break;
-            case 'WALLET_ALREADY_REFUNDED':
-              friendly = 'Đơn hàng này đã được hoàn tiền ví trước đó.';
+            case 'INVALID_WALLET_REFUND':
+            case 'INVALID_ORDER_ID':
+            case 'INVALID_REFUND':
+              friendly = 'Mã đơn hàng hoặc lý do hoàn tiền chưa đúng định dạng.';
               break;
-            case 'INVALID_PAYMENT_METHOD':
-              friendly = 'Đơn hàng không được thanh toán bằng số dư ví PhoStore.';
+            case 'WALLET_BALANCE_OVERFLOW':
+              friendly = 'Số dư ví khách sau khi hoàn vượt ngưỡng an toàn cho phép.';
               break;
             default:
               friendly = 'Không thể hoàn tiền cho đơn này. Vui lòng kiểm tra lại trạng thái đơn hàng.';
@@ -194,7 +200,7 @@ export function CustomerWalletRefundTab({
                   htmlFor="refund-order-id"
                   className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                 >
-                  Mã đơn hàng (36 ký tự) <span className="text-rose-500">*</span>
+                  Mã đơn hàng (SS... hoặc UUID 36 ký tự) <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -222,7 +228,7 @@ export function CustomerWalletRefundTab({
                   required
                   value={orderId}
                   onChange={(e) => setOrderId(e.target.value)}
-                  placeholder="Ví dụ: 123e4567-e89b-12d3-a456-426614174000"
+                  placeholder="Ví dụ: SS1234ABCD... hoặc 123e4567-e89b-12d3-a456-426614174000"
                   aria-invalid={Boolean(cleanOrderId && !isOrderIdValid)}
                   data-valid={Boolean(cleanOrderId && isOrderIdValid)}
                   className={`form-field w-full border bg-white dark:bg-slate-900 px-3.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder-slate-400 ${
@@ -237,7 +243,7 @@ export function CustomerWalletRefundTab({
 
               {cleanOrderId && !isOrderIdValid && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                  Mã đơn hàng phải đúng định dạng chuẩn 36 ký tự (ví dụ: 123e4567-e89b-12d3-a456-426614174000).
+                  Nhập mã đơn hiển thị (ví dụ: SS...) hoặc UUID chuẩn 36 ký tự.
                 </p>
               )}
             </div>
@@ -266,9 +272,9 @@ export function CustomerWalletRefundTab({
                 placeholder="Nhập lý do hoàn tiền (ví dụ: Nhà cung cấp hết hàng, khách yêu cầu hủy, lỗi kích hoạt)..."
                 className="form-textarea w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400"
               />
-              {cleanReason && cleanReason.length < 5 && (
+              {cleanReason && cleanReason.length < 3 && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                  Lý do hoàn tiền cần ít nhất 5 ký tự để lưu thông tin.
+                  Lý do hoàn tiền cần ít nhất 3 ký tự để lưu thông tin.
                 </p>
               )}
             </div>

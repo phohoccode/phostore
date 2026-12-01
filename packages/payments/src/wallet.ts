@@ -1,4 +1,10 @@
-import type { WalletBalance, WalletTopup, WalletTransaction } from '@sumistore/contracts';
+import {
+  isUuidOrderRef,
+  isValidWalletRefundOrderRef,
+  type WalletBalance,
+  type WalletTopup,
+  type WalletTransaction,
+} from '@sumistore/contracts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { PayosCreateError, payosDescriptionMatches } from '@sumistore/payos';
 import type { Pool, PoolClient } from 'pg';
@@ -481,22 +487,23 @@ export async function expireWalletTopups(repo: PaymentRepository) {
 
 export async function refundWalletOrder(
   repo: PaymentRepository,
-  orderId: string,
+  orderRef: string,
   actorSubject: string,
   reason: string,
 ) {
   if (!repo.ownsWalletPayments()) throw new PaymentError('WALLET_DISABLED', 503);
-  if (!/^[0-9a-f-]{36}$/i.test(orderId) || reason.trim().length < 3)
+  const cleanRef = orderRef.trim();
+  if (!isValidWalletRefundOrderRef(cleanRef) || reason.trim().length < 3)
     throw new PaymentError('INVALID_REFUND', 400);
   return repo.tx(async (c) => {
-    const order = (
-      await c.query(
-        'SELECT id,customer_id,total_snapshot_vnd,payment_provider,payment_state,purchase_state,fulfillment_state,refund_state FROM orders WHERE id=$1 FOR UPDATE',
-        [orderId],
-      )
-    ).rows[0];
-    if (!order || order.payment_provider !== 'WALLET')
+    const lookupSql = isUuidOrderRef(cleanRef)
+      ? 'SELECT id,customer_id,total_snapshot_vnd,payment_provider,payment_state,purchase_state,fulfillment_state,refund_state FROM orders WHERE id=$1 FOR UPDATE'
+      : 'SELECT id,customer_id,total_snapshot_vnd,payment_provider,payment_state,purchase_state,fulfillment_state,refund_state FROM orders WHERE lower(public_code)=lower($1) FOR UPDATE';
+    const order = (await c.query(lookupSql, [cleanRef])).rows[0];
+    if (!order) throw new PaymentError('ORDER_NOT_FOUND', 404);
+    if (order.payment_provider !== 'WALLET')
       throw new PaymentError('REFUND_NOT_ELIGIBLE', 422);
+    const orderId = String(order.id);
     const existing = (await c.query('SELECT * FROM wallet_refunds WHERE order_id=$1', [orderId]))
       .rows[0];
     if (existing) return existing;

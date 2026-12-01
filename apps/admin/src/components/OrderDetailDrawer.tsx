@@ -61,6 +61,7 @@ export function OrderDetailDrawer({
   onOpenResolution,
 }: OrderDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [stockPanelOpen, setStockPanelOpen] = useState(false);
   const [stockLoading, setStockLoading] = useState(false);
@@ -201,8 +202,18 @@ export function OrderDetailDrawer({
     try {
       if (!(await copy(order.publicCode))) throw new Error('CLIPBOARD_FAILED');
       setCopied(true);
-
       setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError(true);
+    }
+  };
+
+  const handleCopyOrderId = async () => {
+    setCopyError(false);
+    try {
+      if (!(await copy(order.id))) throw new Error('CLIPBOARD_FAILED');
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
     } catch {
       setCopyError(true);
     }
@@ -444,6 +455,28 @@ export function OrderDetailDrawer({
                         <p className="font-medium text-slate-700 dark:text-slate-300 mt-0.5">
                           {formatDateTimeVi(order.updatedAt || order.createdAt)}
                         </p>
+                      </div>
+                      <div className="col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-slate-400 dark:text-slate-500 block">
+                            ID đơn hàng (UUID 36 ký tự):
+                          </span>
+                          <p className="font-mono font-medium text-slate-700 dark:text-slate-300 mt-0.5 break-all">
+                            {order.id}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCopyOrderId}
+                          title="Sao chép ID đơn hàng (UUID)"
+                          className="control-icon-compact shrink-0 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                        >
+                          {copiedId ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
                       {(order.errorReason || order.safeReasonCode) && (
                         <div className="col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800">

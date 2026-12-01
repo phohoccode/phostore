@@ -316,3 +316,16 @@ export interface OverviewTimeline {
   range: { from: string; to: string; granularity: 'hour' | 'day'; timeZone: 'Asia/Ho_Chi_Minh' };
   timeline: OverviewTimelinePoint[];
 }
+
+export const ORDER_REF_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const ORDER_PUBLIC_CODE_PATTERN = /^[A-Za-z0-9_-]{3,64}$/;
+
+export function isUuidOrderRef(value: string): boolean {
+  return ORDER_REF_UUID_PATTERN.test(value.trim());
+}
+
+export function isValidWalletRefundOrderRef(value: string): boolean {
+  const trimmed = value.trim();
+  return ORDER_REF_UUID_PATTERN.test(trimmed) || ORDER_PUBLIC_CODE_PATTERN.test(trimmed);
+}

@@ -12,6 +12,7 @@ import { registerNghienaiRoutes } from './nghienai-routes.js';
 import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 import { registerAdminAnnouncementRoutes } from './announcements-routes.js';
 import { registerAdminDiscountRoutes } from './discount-routes.js';
+import { isValidWalletRefundOrderRef } from '@sumistore/contracts';
 import { z } from 'zod';
 import { adminRatePolicy, sendRateLimit } from './rate-limit-service.js';
 
@@ -225,7 +226,10 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
             },
             requestId: request.id,
           });
-        const params = z.object({ id: z.string().uuid() }).strict().safeParse(request.params);
+        const params = z
+          .object({ id: z.string().trim().refine(isValidWalletRefundOrderRef) })
+          .strict()
+          .safeParse(request.params);
         const body = z
           .object({ reason: z.string().trim().min(3).max(500) })
           .strict()
