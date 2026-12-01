@@ -698,12 +698,26 @@ export function SupplierBadge({
   const normalizedId = (supplierId || '').toLowerCase().trim();
   const isCanboso = normalizedId === 'canboso';
   const isVuavia = normalizedId === 'vuavia';
-  const isSumistore = normalizedId === 'sumistore' || (!normalizedId && !isCanboso && !isVuavia);
+  const isNghienai = normalizedId === 'nghienai';
+  const isSumistore =
+    normalizedId === 'sumistore' || (!normalizedId && !isCanboso && !isVuavia && !isNghienai);
 
   const label = isVuavia
     ? 'Vuavia'
-    : supplierTitle || supplierName || (isCanboso ? 'CanBoSo' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
-  const tone: BadgeTone = isCanboso ? 'purple' : isVuavia ? 'brand' : isSumistore ? 'info' : 'neutral';
+    : isNghienai
+      ? 'NghienAI'
+      : supplierTitle ||
+        supplierName ||
+        (isCanboso ? 'CanBoSo' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
+  const tone: BadgeTone = isCanboso
+    ? 'purple'
+    : isVuavia
+      ? 'brand'
+      : isNghienai
+        ? 'success'
+        : isSumistore
+          ? 'info'
+          : 'neutral';
   const title = `Nguồn hàng: ${label}`;
 
   return (

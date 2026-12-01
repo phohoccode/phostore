@@ -191,6 +191,8 @@ try {
                   : 'disabled',
                 CANBOSO_PURCHASE_ENABLED:
                   startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+                NGHIENAI_PURCHASE_ENABLED:
+                  startupSettings.purchaseEnabled && env.NGHIENAI_PURCHASE_ENABLED,
               },
               {
                 channel: 'TELEGRAM_QR',

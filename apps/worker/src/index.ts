@@ -61,6 +61,8 @@ try {
     PURCHASE_RUNTIME_MODE: startupSettings.purchaseEnabled ? env.PURCHASE_RUNTIME_MODE : 'disabled',
     CANBOSO_PURCHASE_ENABLED:
       startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED ? 'true' : 'false',
+    NGHIENAI_PURCHASE_ENABLED:
+      startupSettings.purchaseEnabled && env.NGHIENAI_PURCHASE_ENABLED ? 'true' : 'false',
   };
   if (
     runtimeInput.PURCHASE_RUNTIME_MODE === 'live' &&
@@ -83,6 +85,7 @@ try {
       ...env,
       PURCHASE_RUNTIME_MODE: purchaseRuntimeMode,
       CANBOSO_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+      NGHIENAI_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.NGHIENAI_PURCHASE_ENABLED,
     },
     catalogRuntime.supplierClient,
   );
@@ -167,6 +170,7 @@ try {
     repository: catalogRuntime.repository,
     canbosoRead: catalogRuntime.canbosoRead,
     vuaviaRead: catalogRuntime.vuaviaRead,
+    nghienaiRead: catalogRuntime.nghienaiRead,
     balanceSync: catalogRuntime.balanceSync,
     intervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
   });

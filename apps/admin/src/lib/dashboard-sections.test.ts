@@ -48,6 +48,7 @@ function provider(overrides: Partial<Provider> = {}): Provider {
     getSupplierWallet: unavailable,
     getCanbosoBalance: unavailable,
     getVuaviaBalance: unavailable,
+    getNghienaiBalance: unavailable,
     ...overrides,
   };
 }
@@ -163,4 +164,33 @@ test('an already aborted generation does not issue any request', async () => {
   );
   assert.equal(issued, false);
   assert.deepEqual(calls.events, []);
+});
+
+test('wallets section delivers nghienai snapshot independently of other suppliers', async () => {
+  const calls = handlers(new AbortController());
+  let delivered: Parameters<Handlers['wallets']>[0] | undefined;
+  calls.options.wallets = (data) => {
+    delivered = data;
+    calls.events.push('wallets');
+  };
+  const nghienaiSnap = {
+    supplier_id: 'nghienai',
+    fetched_at: '2026-12-01T00:00:00Z',
+    last_attempt_at: '2026-12-01T00:00:00Z',
+    is_stale: false,
+    error_code: null,
+    data: { money: { amount: '0', currency: 'VND' } },
+  };
+  await loadDashboardSections(
+    provider({
+      getNghienaiBalance: async () => ({ snapshot: nghienaiSnap }),
+    }),
+    calls.options,
+  );
+  assert.ok(calls.events.includes('wallets'));
+  assert.deepEqual(delivered?.nghienai, { snapshot: nghienaiSnap });
+  assert.ok(delivered?.errors.sumi);
+  assert.ok(delivered?.errors.canboso);
+  assert.ok(delivered?.errors.vuavia);
+  assert.equal(delivered?.errors.nghienai, undefined);
 });

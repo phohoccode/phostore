@@ -7,6 +7,7 @@ import {
   createCanbosoSupplierAdapter,
   LEGACY_SUPPLIER_ID,
   createVuaviaSupplierAdapter,
+  createNghienaiSupplierAdapter,
 } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
@@ -19,6 +20,8 @@ import { SupplierSalesControl } from './supplier-sales-control.js';
 import { SumistoreSalesControl } from './sumistore-sales-control.js';
 import { VuaviaReadService } from './vuavia-read.js';
 import { VuaviaSalesControl } from './vuavia-sales-control.js';
+import { NghienaiReadService } from './nghienai-read.js';
+import { NghienaiSalesControl } from './nghienai-sales-control.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -46,6 +49,13 @@ export function createCatalogRuntime(
   const vuaviaAdapter = createVuaviaSupplierAdapter({ apiKey: env.VUAVIA_API_KEY });
   supplierRegistry.register(vuaviaAdapter);
   const vuaviaRead = new VuaviaReadService(pool, vuaviaAdapter);
+  const nghienaiAdapter = createNghienaiSupplierAdapter({ apiKey: env.NGHIENAI_API_KEY });
+  supplierRegistry.register(nghienaiAdapter);
+  const nghienaiRead = new NghienaiReadService(
+    pool,
+    nghienaiAdapter,
+    env.NGHIENAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+  );
   const canbosoReadAdapter = createCanbosoSupplierAdapter({
     buyerKey: env.CANBOSO_BUYER_API_KEY,
     readOnlyEnabled: env.CANBOSO_READ_ONLY_ENABLED,
@@ -104,6 +114,27 @@ export function createCatalogRuntime(
       });
       continue;
     }
+    if (supplierId === 'nghienai') {
+      balanceSources.push({
+        supplierId,
+        refresh: async () => {
+          const snapshot = await nghienaiRead.refresh('balance');
+          const wallet = snapshot.data;
+          if (
+            !wallet ||
+            !('money' in wallet) ||
+            wallet.money.currency !== 'VND' ||
+            wallet.money.amount.includes('.')
+          )
+            throw new Error('SUPPLIER_INVALID_SCHEMA');
+          const amount = Number(wallet.money.amount);
+          if (!Number.isSafeInteger(amount) || amount < 0)
+            throw new Error('SUPPLIER_INVALID_SCHEMA');
+          return amount;
+        },
+      });
+      continue;
+    }
     balanceSources.push({
       supplierId,
       refresh: () => supplierRegistry.catalog(supplierId).balance(),
@@ -118,6 +149,11 @@ export function createCatalogRuntime(
     pool,
     canbosoRead,
     env.CANBOSO_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+  );
+  const nghienaiSales = new NghienaiSalesControl(
+    pool,
+    nghienaiRead,
+    env.NGHIENAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
   );
   const supplierSales = new SupplierSalesControl([
     [
@@ -137,6 +173,7 @@ export function createCatalogRuntime(
         env.PURCHASE_RUNTIME_MODE === 'live' && env.PAYMENT_RUNTIME_MODE === 'live',
       ),
     ],
+    ['nghienai', nghienaiSales],
   ]);
   return {
     pool,
@@ -146,10 +183,12 @@ export function createCatalogRuntime(
     supplierClient,
     supplierRegistry,
     vuaviaRead,
+    nghienaiRead,
     canbosoReadAdapter,
     canbosoRead,
     balanceSync,
     canbosoSales,
+    nghienaiSales,
     supplierSales,
     syncDisabledReason,
     async close() {

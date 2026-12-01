@@ -53,6 +53,8 @@ const runtimeInput: NodeJS.ProcessEnv = {
   PURCHASE_RUNTIME_MODE: startupSettings.purchaseEnabled ? env.PURCHASE_RUNTIME_MODE : 'disabled',
   CANBOSO_PURCHASE_ENABLED:
     startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED ? 'true' : 'false',
+  NGHIENAI_PURCHASE_ENABLED:
+    startupSettings.purchaseEnabled && env.NGHIENAI_PURCHASE_ENABLED ? 'true' : 'false',
 };
 // Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
 const catalog = env.DATABASE_URL
@@ -83,6 +85,7 @@ const paymentRuntime = catalog
           ? env.PURCHASE_RUNTIME_MODE
           : 'disabled',
         CANBOSO_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+        NGHIENAI_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.NGHIENAI_PURCHASE_ENABLED,
         SUPPLIER_BALANCE_PREFLIGHT_ENABLED: env.SUPPLIER_BALANCE_PREFLIGHT_ENABLED,
       },
       {
@@ -165,11 +168,14 @@ const app = createApi({
         canbosoRead: catalog.canbosoRead,
         canbosoSales: catalog.canbosoSales,
         supplierSales: catalog.supplierSales,
+        vuaviaRead: catalog.vuaviaRead,
+        nghienaiRead: catalog.nghienaiRead,
         cache,
       }
     : undefined,
   ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
   ...(catalog?.vuaviaRead ? { vuaviaRead: catalog.vuaviaRead } : {}),
+  ...(catalog?.nghienaiRead ? { nghienaiRead: catalog.nghienaiRead } : {}),
   ...(catalog
     ? {
         verifyAdmin: createSupabaseAdminVerifier({

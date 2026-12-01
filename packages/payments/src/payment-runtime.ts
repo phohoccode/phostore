@@ -14,6 +14,7 @@ import {
   createSupplierAdapter,
   createCanbosoSupplierAdapter,
   createVuaviaSupplierAdapter,
+  createNghienaiSupplierAdapter,
   type AvailabilityResult,
   type SupplierAdapterEnv,
 } from '@sumistore/sumistore';
@@ -88,6 +89,8 @@ type PaymentRuntimeEnv = {
   CANBOSO_BUYER_API_KEY?: string | undefined;
   CANBOSO_READ_ONLY_ENABLED?: boolean | undefined;
   VUAVIA_API_KEY?: string | undefined;
+  NGHIENAI_API_KEY?: string | undefined;
+  NGHIENAI_PURCHASE_ENABLED?: boolean | undefined;
   FULFILLMENT_ENCRYPTION_KEY_VERSION?: string | undefined;
   FULFILLMENT_ENCRYPTION_KEY_BASE64?: string | undefined;
   FULFILLMENT_KEYRING_FILE?: string | undefined;
@@ -114,6 +117,9 @@ function createSupplierFundingRegistry(env: PaymentRuntimeEnv): SupplierRegistry
   );
   registry.register(
     createVuaviaSupplierAdapter(env.VUAVIA_API_KEY ? { apiKey: env.VUAVIA_API_KEY } : {}),
+  );
+  registry.register(
+    createNghienaiSupplierAdapter(env.NGHIENAI_API_KEY ? { apiKey: env.NGHIENAI_API_KEY } : {}),
   );
   return registry;
 }
@@ -192,6 +198,7 @@ export function createPaymentRuntime(
       env.PURCHASE_RUNTIME_MODE === undefined || env.PURCHASE_RUNTIME_MODE !== 'disabled',
     salesMaintenance: env.SALES_MAINTENANCE,
     canbosoPurchaseEnabled: env.CANBOSO_PURCHASE_ENABLED === true,
+    nghienaiPurchaseEnabled: env.NGHIENAI_PURCHASE_ENABLED === true,
     ...(purchaseInputKeys ? { purchaseInputKeys } : {}),
     walletTopupEnabled: env.WALLET_TOPUP_ENABLED === true,
     walletCheckoutEnabled: env.WALLET_CHECKOUT_ENABLED === true,

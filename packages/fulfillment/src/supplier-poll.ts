@@ -94,7 +94,12 @@ export async function pollPendingSupplierOrders(repo: FulfillmentRepository) {
               result.httpStatus,
             ],
           );
-          await reconcilePurchaseEvidence(repo, row.order_id, 'system:vuavia-poller', false);
+          await reconcilePurchaseEvidence(
+            repo,
+            row.order_id,
+            row.supplier_id === 'vuavia' ? 'system:vuavia-poller' : `system:${row.supplier_id}-poller`,
+            false,
+          );
           await c.query('UPDATE supplier_purchases SET supplier_poll_enabled=false WHERE id=$1', [
             row.id,
           ]);

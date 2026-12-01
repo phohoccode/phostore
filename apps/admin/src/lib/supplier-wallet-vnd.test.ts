@@ -135,3 +135,36 @@ test('missing policy is not replaced with a hardcoded threshold; stale and failu
   });
   assert.equal(disabled.canboso.threshold?.isBelowThreshold, false);
 });
+
+test('nghienai VND wallet renders integer VND balance and retains configured=false when unconfigured', () => {
+  const withNghienai = supplierWalletsVnd({
+    sumi,
+    canboso,
+    vuavia,
+    nghienai: {
+      supplier_id: 'nghienai',
+      fetched_at: '2026-11-19T10:00:00Z',
+      last_attempt_at: '2026-11-19T10:00:00Z',
+      is_stale: false,
+      error_code: null,
+      data: { money: { amount: '125000', currency: 'VND' } },
+    },
+  });
+  assert.equal(withNghienai.nghienai.primaryAmountFormatted, '125.000 ₫');
+  assert.equal(withNghienai.nghienai.statusLabel, 'Sắp hết tiền');
+
+  const unconfigured = supplierWalletsVnd({
+    sumi,
+    canboso,
+    vuavia,
+    nghienai: {
+      supplier_id: 'nghienai',
+      fetched_at: null,
+      last_attempt_at: null,
+      is_stale: true,
+      error_code: 'NGHIENAI_NOT_CONFIGURED',
+      data: null,
+    },
+  });
+  assert.equal(unconfigured.nghienai.statusLabel, 'Chưa cấu hình');
+});

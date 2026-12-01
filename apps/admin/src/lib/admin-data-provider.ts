@@ -46,6 +46,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   getVuaviaReconciliation: AdminDataProvider['getVuaviaReconciliation'];
   refreshVuavia: AdminDataProvider['refreshVuavia'];
   bindVuaviaReference: AdminDataProvider['bindVuaviaReference'];
+  getNghienaiStatus: AdminDataProvider['getNghienaiStatus'];
+  getNghienaiBalance: AdminDataProvider['getNghienaiBalance'];
+  refreshNghienai: AdminDataProvider['refreshNghienai'];
   getCatalogSyncRun: AdminDataProvider['getCatalogSyncRun'];
   getCatalogSyncRuns: AdminDataProvider['getCatalogSyncRuns'];
   triggerCatalogSync: AdminDataProvider['triggerCatalogSync'];
@@ -123,6 +126,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     this.getVuaviaReconciliation = provider.getVuaviaReconciliation;
     this.refreshVuavia = provider.refreshVuavia;
     this.bindVuaviaReference = provider.bindVuaviaReference;
+    this.getNghienaiStatus = provider.getNghienaiStatus;
+    this.getNghienaiBalance = provider.getNghienaiBalance;
+    this.refreshNghienai = provider.refreshNghienai;
     this.getCatalogSyncRun = provider.getCatalogSyncRun;
     this.getCatalogSyncRuns = provider.getCatalogSyncRuns;
     this.triggerCatalogSync = provider.triggerCatalogSync;

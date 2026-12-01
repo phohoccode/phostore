@@ -1,4 +1,5 @@
 import type {
+  CatalogReadSnapshot,
   CatalogWalletDto,
   CanbosoWalletSnapshot,
   VuaviaReadSnapshot,
@@ -7,6 +8,7 @@ import {
   toSumiStoreWalletViewModel,
   toCanbosoWalletViewModel,
   toVuaviaWalletViewModel,
+  toNghienaiWalletViewModel,
   walletThresholdVnd,
 } from './supplier-wallet';
 /** VND display policy only. Never converts FX or changes supplier purchase money. */
@@ -14,7 +16,13 @@ export function supplierWalletsVnd(input: {
   sumi: CatalogWalletDto | null;
   canboso: CanbosoWalletSnapshot | null;
   vuavia: VuaviaReadSnapshot | null;
-  errors?: { sumi?: string | null; canboso?: string | null; vuavia?: string | null };
+  nghienai?: CatalogReadSnapshot | null;
+  errors?: {
+    sumi?: string | null;
+    canboso?: string | null;
+    vuavia?: string | null;
+    nghienai?: string | null;
+  };
 }) {
   const threshold = walletThresholdVnd(input.sumi?.lowBalanceThresholdVnd);
   return {
@@ -24,6 +32,9 @@ export function supplierWalletsVnd(input: {
       thresholdVnd: threshold,
     }),
     vuavia: toVuaviaWalletViewModel(input.vuavia, input.errors?.vuavia, {
+      thresholdVnd: threshold,
+    }),
+    nghienai: toNghienaiWalletViewModel(input.nghienai ?? null, input.errors?.nghienai, {
       thresholdVnd: threshold,
     }),
   };

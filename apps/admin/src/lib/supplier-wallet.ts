@@ -11,4 +11,5 @@ export {
   toSumiStoreWalletViewModel,
   toCanbosoWalletViewModel,
   toVuaviaWalletViewModel,
+  toNghienaiWalletViewModel,
 } from './supplier-wallet-adapters';

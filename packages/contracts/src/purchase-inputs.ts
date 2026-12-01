@@ -35,14 +35,15 @@ export function validatePurchaseInputs(
   const hasAny = Boolean(inputs && Object.keys(inputs).length);
   if (context.quantity < 1 || !Number.isSafeInteger(context.quantity))
     return { ok: false, code: 'INVALID_QUANTITY' };
-  if (context.supplierId !== 'canboso')
+  if (context.supplierId !== 'canboso' && context.supplierId !== 'nghienai')
     return hasAny ? { ok: false, code: 'PURCHASE_INPUT_NOT_APPLICABLE' } : { ok: true, inputs };
 
   const type = (context.productType || '').trim().toLowerCase();
   if (!['account', 'slot', 'upgrade_account'].includes(type))
     return { ok: false, code: 'UNSUPPORTED_PRODUCT_TYPE' };
   const requirements = context.purchaseRequirements || {};
-  const isBusiness = context.externalProductId === 'slot_chatgpt_business';
+  const isBusiness =
+    context.supplierId === 'canboso' && context.externalProductId === 'slot_chatgpt_business';
   // PurchaseRequest describes catalog slot email and quantity=1 explicitly.
   const needEmail = Boolean(requirements.customerEmail || type === 'slot' || isBusiness);
   const needMonths = Boolean(requirements.slotMonths || isBusiness);

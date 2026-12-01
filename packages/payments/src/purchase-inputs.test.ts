@@ -50,3 +50,12 @@ test('keyed identity canonicalizes order/whitespace and binds every input withou
   assert.notEqual(fingerprint, checkoutInputFingerprint({ customerEmail: 'fixture@example.invalid', slotMonths: 3 }, 'other-key'));
   assert.equal(checkoutInputFingerprint(undefined, secret), checkoutInputFingerprint({}, secret));
 });
+
+test('nghienai accepts account, slot (email), and upgrade_account (username) while rejecting otp_rental and slotMonths', () => {
+  const nghienai = { supplierId: 'nghienai', externalProductId: '101', productType: 'account', purchaseRequirements: {}, quantity: 1 };
+  assert.equal(code(nghienai), 'OK');
+  assert.equal(code({ ...nghienai, productType: 'slot', purchaseRequirements: { customerEmail: true, quantityFixed: 1 } }, { customerEmail: 'user@example.com' }), 'OK');
+  assert.equal(code({ ...nghienai, productType: 'slot', purchaseRequirements: { customerEmail: true, quantityFixed: 1 } }, { customerEmail: 'user@example.com', slotMonths: 1 }), 'PURCHASE_INPUT_NOT_APPLICABLE');
+  assert.equal(code({ ...nghienai, productType: 'upgrade_account', purchaseRequirements: { customerAccounts: true, quantityFixed: 1 } }, { customerAccounts: ['username123'] }), 'OK');
+  assert.equal(code({ ...nghienai, productType: 'otp_rental' }), 'UNSUPPORTED_PRODUCT_TYPE');
+});

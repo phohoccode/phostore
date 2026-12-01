@@ -197,7 +197,11 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (
     e.code === 'SUPPLIER_SNAPSHOT_NOT_AVAILABLE' ||
     ((action === 'catalogSync' || action === 'stockCheck') &&
-      ['CANBOSO_SNAPSHOT_NOT_AVAILABLE', 'VUAVIA_SNAPSHOT_NOT_AVAILABLE'].includes(e.code))
+      [
+        'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
+        'VUAVIA_SNAPSHOT_NOT_AVAILABLE',
+        'NGHIENAI_SNAPSHOT_NOT_AVAILABLE',
+      ].includes(e.code))
   )
     return 'Chưa có dữ liệu danh mục mới từ nguồn hàng. Hãy kiểm tra trạng thái đồng bộ rồi thử lại.';
   if (e.code === 'CANBOSO_NOT_CONFIGURED')
@@ -232,6 +236,25 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'VUAVIA_NO_ELIGIBLE_OFFERS') return 'Chưa có sản phẩm Vuavia đủ điều kiện về giá, tồn kho và kiểu giao hàng.';
   if (e.code === 'VUAVIA_SNAPSHOT_NOT_READY' || e.code === 'VUAVIA_REFRESH_COOLDOWN' || e.code === 'VUAVIA_REFRESH_IN_PROGRESS')
     return 'Dữ liệu Vuavia đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.';
+  if (e.code === 'NGHIENAI_PURCHASE_RUNTIME_DISABLED')
+    return 'Chế độ mua hàng NghienAI chưa được bật trên máy chủ.';
+  if (e.code === 'NGHIENAI_NOT_CONFIGURED')
+    return 'Chưa cấu hình kết nối NghienAI trên máy chủ.';
+  if (e.code === 'NGHIENAI_SNAPSHOT_NOT_AVAILABLE')
+    return 'NghienAI chưa có dữ liệu số dư. Hãy thực hiện kiểm tra lại.';
+  if (e.code === 'NGHIENAI_BALANCE_NOT_READY')
+    return 'Ví NghienAI cần có số dư VND nguyên lớn hơn 0 trước khi bật bán.';
+  if (e.code === 'NGHIENAI_NO_ELIGIBLE_OFFERS')
+    return 'Chưa có sản phẩm NghienAI đủ điều kiện về giá và tồn kho để bật bán.';
+  if (e.code === 'NGHIENAI_AUTH_FAILED' || e.code === 'NGHIENAI_FORBIDDEN')
+    return 'NghienAI từ chối kết nối. Kiểm tra khóa API và quyền truy cập trên máy chủ.';
+  if (
+    e.code === 'NGHIENAI_SNAPSHOT_NOT_READY' ||
+    e.code === 'NGHIENAI_REFRESH_COOLDOWN' ||
+    e.code === 'NGHIENAI_REFRESH_IN_PROGRESS' ||
+    e.code === 'NGHIENAI_RATE_LIMITED'
+  )
+    return 'Dữ liệu NghienAI đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.';
   if (e.code === 'SUPPLIER_UNAUTHORIZED' || e.code === 'SUPPLIER_HTTP_403')
     return 'Nhà cung cấp từ chối truy cập. Hãy kiểm tra cấu hình kết nối và thử lại.';
   if (e.code === 'WALLET_REFRESH_RATE_LIMITED')

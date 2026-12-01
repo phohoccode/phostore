@@ -28,6 +28,11 @@ const vuavia: WalletSource = {
   supplierName: 'Vuavia',
   errorPrefix: 'VUAVIA',
 };
+const nghienai: WalletSource = {
+  supplierId: 'nghienai',
+  supplierName: 'NghienAI',
+  errorPrefix: 'NGHIENAI',
+};
 
 function errorKind(code: string | null, prefix: string): SupplierWalletInput['errorKind'] {
   if (!code) return null;
@@ -128,16 +133,33 @@ export function toCanbosoWalletViewModel(
   );
 }
 
-export function toVuaviaWalletViewModel(
-  snapshot: VuaviaReadSnapshot | null,
+function toAttemptedSnapshotWalletViewModel(
+  source: WalletSource,
+  snapshot: WalletSnapshot | null,
   errorNote?: string | null,
   options?: SupplierWalletOptions,
 ) {
-  const input = snapshotInput(vuavia, snapshot, vndMoney(snapshot?.data), errorNote, options);
-  // Vuavia's read contract exposes the last attempt, but not the cooldown deadline.
+  const input = snapshotInput(source, snapshot, vndMoney(snapshot?.data), errorNote, options);
+  // Read snapshots expose the last attempt, but not the cooldown deadline.
   const attemptedAt = walletTimestamp(snapshot?.last_attempt_at);
   const availableAt = attemptedAt ? new Date(Date.parse(attemptedAt) + 60_000) : null;
   input.refreshAvailableAt =
     availableAt && Number.isFinite(availableAt.getTime()) ? availableAt.toISOString() : null;
   return createSupplierWalletViewModel(input);
+}
+
+export function toVuaviaWalletViewModel(
+  snapshot: VuaviaReadSnapshot | null,
+  errorNote?: string | null,
+  options?: SupplierWalletOptions,
+) {
+  return toAttemptedSnapshotWalletViewModel(vuavia, snapshot, errorNote, options);
+}
+
+export function toNghienaiWalletViewModel(
+  snapshot: WalletSnapshot | null,
+  errorNote?: string | null,
+  options?: SupplierWalletOptions,
+) {
+  return toAttemptedSnapshotWalletViewModel(nghienai, snapshot, errorNote, options);
 }

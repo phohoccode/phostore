@@ -8,6 +8,7 @@ import { registerAdminReadRoutes } from './admin-read-routes.js';
 import { registerBotContentRoutes } from './bot-content-routes.js';
 import { registerCanbosoReadRoutes } from './canboso-routes.js';
 import { registerVuaviaRoutes } from './vuavia-routes.js';
+import { registerNghienaiRoutes } from './nghienai-routes.js';
 import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 import { registerAdminAnnouncementRoutes } from './announcements-routes.js';
 import { registerAdminDiscountRoutes } from './discount-routes.js';
@@ -63,11 +64,14 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
           ...options.catalog,
           canbosoRead: options.canbosoRead ?? options.catalog.canbosoRead,
           vuaviaRead: options.vuaviaRead ?? options.catalog.vuaviaRead,
+          nghienaiRead: options.nghienaiRead ?? options.catalog.nghienaiRead,
         });
       if (options.canbosoRead)
         admin.register(async (scope) => registerCanbosoReadRoutes(scope, options.canbosoRead!));
       if (options.vuaviaRead)
         admin.register(async (scope) => registerVuaviaRoutes(scope, options.vuaviaRead!));
+      if (options.nghienaiRead)
+        admin.register(async (scope) => registerNghienaiRoutes(scope, options.nghienaiRead!));
       if (options.payments)
         admin.register(async (scope) => registerPaymentRoutes(scope, options.payments!));
       if (options.fulfillment)

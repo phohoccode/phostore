@@ -145,9 +145,10 @@ export default function DashboardOverviewPage() {
               sumi: data.sumi,
               canboso: data.canboso?.snapshot ?? null,
               vuavia: data.vuavia?.snapshot ?? null,
+              nghienai: data.nghienai?.snapshot ?? null,
               errors: walletErrors,
             });
-            const loaded = [views.sumi, views.canboso, views.vuavia];
+            const loaded = [views.sumi, views.canboso, views.vuavia, views.nghienai];
             setSupplierWallets(loaded);
             setWalletThresholdVnd(views.thresholdVnd);
             setWalletsLoading(false);

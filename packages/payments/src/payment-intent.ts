@@ -265,7 +265,7 @@ export async function checkout(
     const validatedInputs = validateCheckoutInputs(repo, snapshot, quantity, canonicalInputs);
     const sourceFingerprint = fingerprintSnapshot(repo, snapshot);
     if (
-      snapshot.supplierId === 'canboso' &&
+      (snapshot.supplierId === 'canboso' || snapshot.supplierId === 'nghienai') &&
       (!quoted ||
         quoted.inputFingerprint !== inputFingerprint ||
         quoted.sourceFingerprint !== sourceFingerprint)
@@ -370,7 +370,7 @@ export async function checkout(
         snapshot.supplierId || 'sumistore',
         snapshot.supplierOfferId || null,
         JSON.stringify(
-          snapshot.supplierId === 'canboso'
+          snapshot.supplierId === 'canboso' || snapshot.supplierId === 'nghienai'
             ? {
                 version: 2,
                 productType: snapshot.productType,
@@ -629,6 +629,14 @@ export function validateCheckoutInputs(
       throw new PaymentError('CANBOSO_VARIANT_PRICE_UNVERIFIED', 422);
     if (!repo.options.canbosoPurchaseEnabled)
       throw new PaymentError('CANBOSO_PURCHASE_DISABLED', 503);
+    if (!repo.options.purchaseInputKeys)
+      throw new PaymentError('PURCHASE_INPUT_ENCRYPTION_UNAVAILABLE', 503);
+  }
+  if (snapshot.supplierId === 'nghienai') {
+    if (snapshot.productType === 'otp_rental')
+      throw new PaymentError('NGHIENAI_UNSUPPORTED_PRODUCT_TYPE', 422);
+    if (!repo.options.nghienaiPurchaseEnabled)
+      throw new PaymentError('NGHIENAI_PURCHASE_DISABLED', 503);
     if (!repo.options.purchaseInputKeys)
       throw new PaymentError('PURCHASE_INPUT_ENCRYPTION_UNAVAILABLE', 503);
   }

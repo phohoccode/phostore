@@ -8,6 +8,7 @@ import {
   type CanbosoReadService,
   type SupplierBalanceSync,
   type VuaviaReadService,
+  type NghienaiReadService,
 } from '@sumistore/catalog';
 
 // One minute remains unavailable until the supplier's quota is verified.
@@ -23,6 +24,7 @@ export type SchedulerOptions = {
   /** Refreshes all enabled supplier balances registered by the catalog runtime. */
   balanceSync?: SupplierBalanceSync;
   vuaviaRead?: VuaviaReadService;
+  nghienaiRead?: NghienaiReadService;
   now?: () => number;
 };
 
@@ -37,6 +39,8 @@ export function createCatalogScheduler(options: SchedulerOptions) {
   let nextMultiSupplierBalanceAt = 0;
   let nextVuaviaReadAt = 0;
   let vuaviaRefresh: Promise<void> | undefined;
+  let nextNghienaiReadAt = 0;
+  let nghienaiRefresh: Promise<void> | undefined;
   async function tick() {
     if (stopped) return;
     const client = await options.pool.connect();
@@ -71,6 +75,31 @@ export function createCatalogScheduler(options: SchedulerOptions) {
           }
         })().finally(() => {
           vuaviaRefresh = undefined;
+        });
+      }
+      if (options.nghienaiRead?.isConfigured && !nghienaiRefresh && now >= nextNghienaiReadAt) {
+        nextNghienaiReadAt = now + 60_000;
+        const service = options.nghienaiRead;
+        const endpoints: Array<'products' | 'balance'> = options.balanceSync
+          ? ['products']
+          : ['products', 'balance'];
+        nghienaiRefresh = (async () => {
+          for (const endpoint of endpoints) {
+            try {
+              await service.refreshMetadata(endpoint);
+            } catch {
+              console.warn(
+                JSON.stringify({
+                  service: 'catalog-scheduler',
+                  supplierId: 'nghienai',
+                  endpoint,
+                  code: 'NGHIENAI_REFRESH_FAILED',
+                }),
+              );
+            }
+          }
+        })().finally(() => {
+          nghienaiRefresh = undefined;
         });
       }
       if (options.canbosoRead && now >= nextCanbosoReadAt) {
@@ -302,6 +331,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       await task?.destroy();
       await active;
       await vuaviaRefresh;
+      await nghienaiRefresh;
       finish?.();
     },
   };

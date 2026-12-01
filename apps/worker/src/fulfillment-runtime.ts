@@ -8,6 +8,7 @@ import {
   SumistoreSupplierAdapter,
   createCanbosoSupplierAdapter,
   createVuaviaSupplierAdapter,
+  createNghienaiSupplierAdapter,
   type SumistoreClient,
 } from '@sumistore/sumistore';
 import type { AppEnv } from '@sumistore/config';
@@ -92,6 +93,17 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
         ).rowCount === 1,
     }),
   );
+  supplierRegistry.register(
+    createNghienaiSupplierAdapter({
+      apiKey: env.NGHIENAI_API_KEY,
+      purchaseEnabled: env.NGHIENAI_PURCHASE_ENABLED === true,
+      authorizePurchase: async () =>
+        (
+          await pool.query(`SELECT 1 FROM nghienai_purchase_control pc
+      JOIN suppliers s ON s.id='nghienai' WHERE pc.singleton AND pc.enabled AND s.status='ENABLED'`)
+        ).rowCount === 1,
+    }),
+  );
   const telegram = new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN);
   const engine = new FulfillmentEngine(pool, supplierRegistry, telegram, {
     enabled: true,
@@ -117,7 +129,7 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     recoveryNotifications,
     async beforeTick() {
       await engine.recover();
-      if (env.VUAVIA_API_KEY) await engine.pollPendingSupplierOrders();
+      if (env.VUAVIA_API_KEY || env.NGHIENAI_API_KEY) await engine.pollPendingSupplierOrders();
       try {
         await recoveryNotifications.tick();
       } catch {

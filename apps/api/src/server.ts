@@ -18,7 +18,11 @@ import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import type { OrderResolutionService } from './order-resolution.js';
-import type { CanbosoReadService, VuaviaReadService } from '@sumistore/catalog';
+import type {
+  CanbosoReadService,
+  VuaviaReadService,
+  NghienaiReadService,
+} from '@sumistore/catalog';
 import { registerHealthRoutes } from './health-routes.js';
 import { registerAdminRoutes } from './admin-routes.js';
 import { registerCustomerRoutes } from './customer-routes.js';
@@ -67,6 +71,7 @@ export type ApiOptions = {
   customerDashboard?: CustomerDashboard;
   canbosoRead?: CanbosoReadService;
   vuaviaRead?: VuaviaReadService;
+  nghienaiRead?: NghienaiReadService;
   announcements?: AnnouncementService;
   discounts?: DiscountService;
   rateLimit?: RateLimitService;

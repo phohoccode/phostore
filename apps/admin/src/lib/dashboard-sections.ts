@@ -22,6 +22,7 @@ export async function loadDashboardSections(
     | 'getCanbosoBalance'
     | 'getSupplierWallet'
     | 'getVuaviaBalance'
+    | 'getNghienaiBalance'
   >,
   handlers: {
     overview: (data: AdminOverview) => void;
@@ -33,7 +34,8 @@ export async function loadDashboardSections(
       sumi: Result<'getSupplierWallet'> | null;
       canboso: Result<'getCanbosoBalance'> | null;
       vuavia: Result<'getVuaviaBalance'> | null;
-      errors: { sumi?: unknown; canboso?: unknown; vuavia?: unknown };
+      nghienai: Result<'getNghienaiBalance'> | null;
+      errors: { sumi?: unknown; canboso?: unknown; vuavia?: unknown; nghienai?: unknown };
     }) => void;
     error: (section: DashboardSection, error: unknown) => void;
     signal: AbortSignal;
@@ -70,10 +72,14 @@ export async function loadDashboardSections(
           provider.getSupplierWallet({ signal }),
           provider.getCanbosoBalance({ signal }),
           provider.getVuaviaBalance({ signal }),
+          provider.getNghienaiBalance({ signal }),
         ]);
-        const [sumi, canboso, vuavia] = results;
-        const errors: { sumi?: unknown; canboso?: unknown; vuavia?: unknown } = {};
-        for (const [index, source] of (['sumi', 'canboso', 'vuavia'] as const).entries()) {
+        const [sumi, canboso, vuavia, nghienai] = results;
+        const errors: { sumi?: unknown; canboso?: unknown; vuavia?: unknown; nghienai?: unknown } =
+          {};
+        for (const [index, source] of (
+          ['sumi', 'canboso', 'vuavia', 'nghienai'] as const
+        ).entries()) {
           const result = results[index]!;
           if (result.status === 'rejected') {
             errors[source] = result.reason;
@@ -84,6 +90,7 @@ export async function loadDashboardSections(
           sumi: sumi.status === 'fulfilled' ? sumi.value : null,
           canboso: canboso.status === 'fulfilled' ? canboso.value : null,
           vuavia: vuavia.status === 'fulfilled' ? vuavia.value : null,
+          nghienai: nghienai.status === 'fulfilled' ? nghienai.value : null,
           errors,
         };
       },

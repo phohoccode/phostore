@@ -96,6 +96,7 @@ export type PaymentOptions = {
   /** Whether supplier purchasing is enabled for this process at startup. */
   purchaseRuntimeEnabled?: boolean;
   canbosoPurchaseEnabled?: boolean;
+  nghienaiPurchaseEnabled?: boolean;
   purchaseInputKeys?: ReturnType<typeof loadFulfillmentKeyring>;
   logger?: PaymentLogger;
   walletTopupEnabled?: boolean;

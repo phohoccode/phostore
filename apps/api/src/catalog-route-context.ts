@@ -12,6 +12,7 @@ import {
   type CanbosoSalesControl,
   type SupplierSalesControl,
   type VuaviaReadService,
+  type NghienaiReadService,
   type SupplierOperationsRegistry,
 } from '@sumistore/catalog';
 import { SUPPLIER_ID_PATTERN, type CatalogSupplierId } from '@sumistore/contracts';
@@ -25,6 +26,7 @@ export type CatalogApi = {
   canbosoSales?: CanbosoSalesControl | undefined;
   supplierSales?: SupplierSalesControl | undefined;
   vuaviaRead?: VuaviaReadService | undefined;
+  nghienaiRead?: NghienaiReadService | undefined;
   cache?: CacheService | undefined;
 };
 export const uuid = z.object({ id: z.string().uuid() });

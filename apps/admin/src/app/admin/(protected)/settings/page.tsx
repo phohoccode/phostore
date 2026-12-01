@@ -89,12 +89,14 @@ export default function SettingsPage() {
           dataProvider.getCatalogSupplierHealth('sumistore', { signal }),
           dataProvider.getCatalogSupplierHealth('canboso', { signal }),
           dataProvider.getCatalogSupplierHealth('vuavia', { signal }),
+          dataProvider.getCatalogSupplierHealth('nghienai', { signal }),
         ]);
         if (signal?.aborted) return;
         setSupplierSales({
           sumistore: health[0].status === 'fulfilled' ? health[0].value.sales : undefined,
           canboso: health[1].status === 'fulfilled' ? health[1].value.sales : undefined,
           vuavia: health[2].status === 'fulfilled' ? health[2].value.sales : undefined,
+          nghienai: health[3].status === 'fulfilled' ? health[3].value.sales : undefined,
         });
         setIsLoading(false);
       } catch (err: unknown) {
@@ -485,6 +487,23 @@ export default function SettingsPage() {
                       </p>
                     </div>
                     {renderSupplierSwitch('vuavia', 'Vuavia')}
+                  </div>
+
+                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Bán nguồn NghienAI
+                        </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Bật hoặc tắt nguồn NghienAI cho cả hai kênh. Hỗ trợ gói giao ngay, cấp theo
+                        email và nâng cấp tài khoản. Sản phẩm vẫn dùng giá bán và trạng thái đăng do
+                        bạn thiết lập.
+                      </p>
+                    </div>
+                    {renderSupplierSwitch('nghienai', 'NghienAI')}
                   </div>
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">

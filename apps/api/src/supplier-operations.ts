@@ -85,5 +85,28 @@ export function createSupplierOperations(api: CatalogApi): SupplierOperationsReg
     },
     ...(sales('vuavia') ? { sales: sales('vuavia')! } : {}),
   });
+  registry.register('nghienai', {
+    health: async () =>
+      api.nghienaiRead
+        ? api.nghienaiRead.catalogHealth()
+        : {
+            supplierId: 'nghienai',
+            configured: false,
+            freshness: 'UNKNOWN',
+            fetchedAt: null,
+            lastAttemptAt: null,
+            refreshAvailableAt: null,
+            errorCode: 'NGHIENAI_NOT_CONFIGURED',
+          },
+    sync: async (actor) => {
+      if (!api.nghienaiRead) throw new CatalogError('NGHIENAI_NOT_CONFIGURED', 503);
+      return {
+        supplierId: 'nghienai',
+        mode: 'SNAPSHOT',
+        snapshot: await api.nghienaiRead.refresh('products', actor),
+      };
+    },
+    ...(sales('nghienai') ? { sales: sales('nghienai')! } : {}),
+  });
   return registry;
 }
