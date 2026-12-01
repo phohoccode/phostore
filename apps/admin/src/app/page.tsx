@@ -155,7 +155,7 @@ export default async function CustomerHomePage() {
                 href="/products"
                 className="control inline-flex shrink-0 items-center gap-1 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
-                <span>Xem tất cả ({products.length})</span>
+                <span>Xem tất cả ({homeData.products.total})</span>
                 <ArrowRight className="h-3 w-3 text-slate-400" />
               </Link>
             </div>

@@ -187,7 +187,7 @@ export class VuaviaReadService {
             FROM jsonb_to_recordset($1::jsonb) AS x(id text,name text)
             ORDER BY x.id
             ON CONFLICT(supplier_category_id) DO UPDATE SET
-              name=excluded.name,fetched_at=excluded.fetched_at,updated_at=clock_timestamp()`,
+              name=excluded.name,active=true,fetched_at=excluded.fetched_at,updated_at=clock_timestamp()`,
               [JSON.stringify([...categories].map(([id, name]) => ({ id, name })))],
             );
           for (let offset = 0; offset < offers.length; offset += 100) {

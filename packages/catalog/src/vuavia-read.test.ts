@@ -295,3 +295,52 @@ test('wallet VND confirmation preserves amount and purchase gates; detail/histor
     /private-account|private-password|private-note|echo-secret|deliveredItems/,
   );
 });
+
+test('refreshing Vuavia products reactivates previously deactivated vuavia categories for storefront visibility', async () => {
+  const repository = new CatalogRepository(db.pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 60,
+    lowBalanceVnd: 1,
+  });
+  await age();
+  await service(async () =>
+    ok({ content: [source(8, 10000, 10)], totalElements: 1, totalPages: 1, number: 0, size: 100 }),
+  ).refresh('products');
+
+  await db.pool.query("UPDATE suppliers SET status='ENABLED' WHERE id='vuavia'");
+  await db.pool.query(
+    "UPDATE vuavia_purchase_control SET enabled=true,currency_verified=true,approved_by='test:owner',approved_at=now(),verification_reference='test-ref' WHERE singleton",
+  );
+  await db.pool.query(
+    "UPDATE supplier_offers SET enabled=true WHERE supplier_id='vuavia' AND external_product_id='8'",
+  );
+
+  const productRow = (
+    await db.pool.query(
+      "SELECT s.id FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id WHERE o.supplier_id='vuavia' AND o.external_product_id='8'",
+    )
+  ).rows[0]!;
+  await db.pool.query(
+    "UPDATE store_products SET display_name='TikTok Demo',sale_price_vnd=15000,sellable=true,overrides_updated_at=now() WHERE id=$1",
+    [productRow.id],
+  );
+  await db.pool.query(
+    "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('STORE_PRODUCT_UPDATED','store_product',$1,'{\"fields\":[\"title\"]}')",
+    [productRow.id],
+  );
+
+  // Simulate historical deactivation of vuavia:* category
+  await db.pool.query("UPDATE categories SET active=false WHERE supplier_category_id='vuavia:1'");
+  assert.equal((await repository.publicList({ q: 'TikTok Demo' })).total, 0);
+
+  // Syncing Vuavia products must restore active=true on returned categories
+  await age();
+  await service(async () =>
+    ok({ content: [source(8, 10000, 10)], totalElements: 1, totalPages: 1, number: 0, size: 100 }),
+  ).refresh('products');
+
+  const vuaviaCategories = await repository.categories({ supplierId: 'vuavia' });
+  assert.equal(vuaviaCategories[0]!.active, true);
+  assert.equal((await repository.publicList({ q: 'TikTok Demo' })).total, 1);
+  assert.equal((await repository.publicCategories()).some((c) => c.name === 'Category'), true);
+});
