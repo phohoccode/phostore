@@ -1,4 +1,4 @@
-import type { CatalogWalletDto } from './catalog.js';
+import type { CatalogSupplierId, CatalogWalletDto } from './catalog.js';
 import type { FulfillmentAllowedActions } from './fulfillment.js';
 import type { PaymentStatus } from './payment.js';
 import type { DeliveryChannelFields, DeliveryEventFields } from './channels.js';
@@ -238,6 +238,18 @@ export type CatalogSchedulerDto = {
   appliedIntervalSeconds?: number;
   configSource?: 'env' | 'admin';
 };
+export const SUPPLIER_SYNC_INTERVAL_SECONDS = [0, 60, 180, 300, 600, 900, 1800] as const;
+
+export type SupplierSyncStatusDto = {
+  status: CatalogSchedulerDto['status'];
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  nextRunAt: string | null;
+  lastError: string | null;
+  lastRunStatus?: string | null;
+  intervalSeconds: number;
+};
+
 export type AdminSettingsDto = {
   available: boolean;
   values: {
@@ -249,6 +261,8 @@ export type AdminSettingsDto = {
     catalogSyncIntervalSeconds: number;
     supplierDataMaxAgeSeconds: number;
     catalogScheduler?: CatalogSchedulerDto;
+    supplierSyncIntervals?: Partial<Record<CatalogSupplierId, number>>;
+    supplierSchedulers?: Partial<Record<CatalogSupplierId, SupplierSyncStatusDto>>;
   } | null;
   updatedAt: string | null;
 };
@@ -256,6 +270,7 @@ export type AdminSettingsDto = {
 export type AdminSettingsPatch = {
   salesMaintenance: boolean;
   catalogSyncIntervalSeconds?: number;
+  supplierSyncIntervals?: Partial<Record<CatalogSupplierId, number>>;
   /** Optional admin overrides. When absent, the server uses the env default. */
   paymentEnabled?: boolean;
   purchaseEnabled?: boolean;

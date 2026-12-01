@@ -481,3 +481,51 @@ test('durable catalog supplier failure records FAILED run and FAILED queue job',
     lease_token: null,
   });
 });
+
+test('partner suppliers honor custom intervals and disable toggle from supplier_sync_intervals', async () => {
+  await db.pool.query(
+    "DELETE FROM settings WHERE key IN ('catalog_sync_scheduler','supplier_sync_intervals')",
+  );
+  let now = 2_000_000;
+  let canbosoCalls = 0;
+  let nghienaiCalls = 0;
+  const scheduler = createCatalogScheduler({
+    pool: db.pool,
+    sync: undefined,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+    canbosoRead: {
+      async refreshMetadata() {
+        canbosoCalls++;
+      },
+    } as never,
+    nghienaiRead: {
+      isConfigured: true,
+      async refreshMetadata() {
+        nghienaiCalls++;
+      },
+    } as never,
+    now: () => now,
+  });
+
+  await db.pool.query(
+    `INSERT INTO settings(key,value)
+     VALUES('supplier_sync_intervals','{"canboso":300,"nghienai":0}'::jsonb)
+     ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+  );
+  await scheduler.tick();
+  assert.equal(canbosoCalls, 2); // products + balance on initial 300s slot
+  assert.equal(nghienaiCalls, 0); // disabled when 0
+
+  now += 120_000;
+  await scheduler.tick();
+  assert.equal(canbosoCalls, 2); // waits full 300s before next tick
+
+  now += 180_000;
+  await scheduler.tick();
+  await scheduler.stop();
+  assert.equal(canbosoCalls, 4); // refreshed after 300s elapsed
+});

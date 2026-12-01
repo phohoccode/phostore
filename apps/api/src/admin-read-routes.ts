@@ -1,7 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
-import { ADMIN_ORDER_FILTER_STATUSES } from '@sumistore/contracts';
+import {
+  ADMIN_ORDER_FILTER_STATUSES,
+  SUPPLIER_SYNC_INTERVAL_SECONDS,
+  type AdminSettingsDto,
+  type AdminSettingsPatch,
+} from '@sumistore/contracts';
 import {
   AdminReadRepository,
   type AdminCustomerQuery,
@@ -230,13 +234,23 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
       return reply
         .code(403)
         .send({ error: { code: 'ADMIN_OWNER_REQUIRED' }, requestId: request.id });
+    const syncIntervalSchema = z
+      .number()
+      .int()
+      .refine((value) => (SUPPLIER_SYNC_INTERVAL_SECONDS as readonly number[]).includes(value));
     const parsed = z
       .object({
         salesMaintenance: z.boolean(),
-        catalogSyncIntervalSeconds: z
-          .number()
-          .int()
-          .refine((value) => [0, 300, 600, 900, 1800, 3600].includes(value)),
+        catalogSyncIntervalSeconds: syncIntervalSchema,
+        supplierSyncIntervals: z
+          .object({
+            sumistore: syncIntervalSchema.optional(),
+            canboso: syncIntervalSchema.optional(),
+            vuavia: syncIntervalSchema.optional(),
+            nghienai: syncIntervalSchema.optional(),
+          })
+          .strict()
+          .optional(),
         paymentEnabled: z.boolean().optional(),
         purchaseEnabled: z.boolean().optional(),
         botPollingEnabled: z.boolean().optional(),
@@ -250,11 +264,29 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
         requestId: request.id,
       });
     try {
+      const supplierSyncIntervals: AdminSettingsPatch['supplierSyncIntervals'] = parsed.data
+        .supplierSyncIntervals
+        ? {
+            ...(parsed.data.supplierSyncIntervals.sumistore === undefined
+              ? {}
+              : { sumistore: parsed.data.supplierSyncIntervals.sumistore }),
+            ...(parsed.data.supplierSyncIntervals.canboso === undefined
+              ? {}
+              : { canboso: parsed.data.supplierSyncIntervals.canboso }),
+            ...(parsed.data.supplierSyncIntervals.vuavia === undefined
+              ? {}
+              : { vuavia: parsed.data.supplierSyncIntervals.vuavia }),
+            ...(parsed.data.supplierSyncIntervals.nghienai === undefined
+              ? {}
+              : { nghienai: parsed.data.supplierSyncIntervals.nghienai }),
+          }
+        : undefined;
       const patch: AdminSettingsPatch = {
         salesMaintenance: parsed.data.salesMaintenance,
         ...(parsed.data.catalogSyncIntervalSeconds === undefined
           ? {}
           : { catalogSyncIntervalSeconds: parsed.data.catalogSyncIntervalSeconds }),
+        ...(supplierSyncIntervals ? { supplierSyncIntervals } : {}),
         ...(parsed.data.paymentEnabled === undefined
           ? {}
           : { paymentEnabled: parsed.data.paymentEnabled }),

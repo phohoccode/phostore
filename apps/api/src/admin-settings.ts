@@ -1,21 +1,47 @@
 import type { Pool } from '@sumistore/database';
 import type { AppEnv } from '@sumistore/config';
-import type {
-  AdminSettingsDto,
-  AdminSettingsPatch,
-  CatalogSchedulerDto,
+import {
+  SUPPLIER_SYNC_INTERVAL_SECONDS,
+  type AdminSettingsDto,
+  type AdminSettingsPatch,
+  type CatalogSchedulerDto,
+  type CatalogSupplierId,
+  type SupplierSyncStatusDto,
 } from '@sumistore/contracts';
+
+const VALID_SYNC_INTERVALS = new Set<number>(SUPPLIER_SYNC_INTERVAL_SECONDS);
+const MANAGED_SUPPLIERS: readonly CatalogSupplierId[] = [
+  'sumistore',
+  'canboso',
+  'vuavia',
+  'nghienai',
+];
+const PARTNER_SUPPLIERS = ['canboso', 'vuavia', 'nghienai'] as const;
+
+function validSyncInterval(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && VALID_SYNC_INTERVALS.has(value)
+    ? value
+    : undefined;
+}
 
 export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
   async function read(): Promise<AdminSettingsDto> {
     if (!pool) return { available: false, values: null, updatedAt: null };
-    const rows = (
-      await pool.query(
-        "SELECT key,value,updated_at FROM settings WHERE key IN ('sales_maintenance','catalog_sync_interval_seconds','catalog_sync_scheduler','payment_runtime_enabled','purchase_runtime_enabled','bot_polling_enabled')",
-      )
-    ).rows;
+    const [settingsRes, readStateRes] = await Promise.all([
+      pool.query(
+        `SELECT key,value,updated_at FROM settings
+         WHERE key IN ('sales_maintenance','catalog_sync_interval_seconds','catalog_sync_scheduler','supplier_sync_intervals','payment_runtime_enabled','purchase_runtime_enabled','bot_polling_enabled')`,
+      ),
+      pool.query(
+        `SELECT supplier_id,fetched_at,last_attempt_at,error_code
+         FROM supplier_read_state
+         WHERE endpoint='products' AND supplier_id IN ('canboso','vuavia','nghienai')`,
+      ),
+    ]);
+    const rows = settingsRes.rows;
     const maintenance = rows.find((row) => row.key === 'sales_maintenance');
     const interval = rows.find((row) => row.key === 'catalog_sync_interval_seconds');
+    const supplierIntervalsRow = rows.find((row) => row.key === 'supplier_sync_intervals');
     const paymentOverride = rows.find((row) => row.key === 'payment_runtime_enabled');
     const purchaseOverride = rows.find((row) => row.key === 'purchase_runtime_enabled');
     const pollingOverride = rows.find((row) => row.key === 'bot_polling_enabled');
@@ -37,10 +63,12 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
         ? Number(interval.value.seconds)
         : env.CATALOG_SYNC_INTERVAL_SECONDS;
     const stored = rows.find((row) => row.key === 'catalog_sync_scheduler')?.value as
-      CatalogSchedulerDto | undefined;
+      | CatalogSchedulerDto
+      | undefined;
     const heartbeatAge = stored?.lastHeartbeatAt
       ? Date.now() - Date.parse(stored.lastHeartbeatAt)
       : Infinity;
+    const workerAlive = Number.isFinite(heartbeatAge) && heartbeatAge <= 45000;
     const scheduler: CatalogSchedulerDto = {
       status: 'UNKNOWN',
       lastHeartbeatAt: null,
@@ -52,11 +80,81 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
       scheduler.status = 'DISABLED';
       scheduler.nextRunAt = null;
       scheduler.lastError = null;
-    } else if (!Number.isFinite(heartbeatAge) || heartbeatAge > 45000) {
+    } else if (!workerAlive) {
       scheduler.status = 'UNAVAILABLE';
       scheduler.lastError = 'WORKER_HEARTBEAT_STALE';
       scheduler.nextRunAt = null;
     }
+
+    const rawIntervals =
+      supplierIntervalsRow?.value &&
+      typeof supplierIntervalsRow.value === 'object' &&
+      !Array.isArray(supplierIntervalsRow.value)
+        ? (supplierIntervalsRow.value as Record<string, unknown>)
+        : {};
+    const supplierSyncIntervals: Partial<Record<CatalogSupplierId, number>> = {
+      sumistore: seconds,
+      canboso: validSyncInterval(rawIntervals.canboso) ?? 60,
+      vuavia: validSyncInterval(rawIntervals.vuavia) ?? 60,
+      nghienai: validSyncInterval(rawIntervals.nghienai) ?? 60,
+    };
+
+    const readMap = new Map(
+      readStateRes.rows.map((row) => [
+        String(row.supplier_id),
+        row as {
+          supplier_id: string;
+          fetched_at: Date | string | null;
+          last_attempt_at: Date | string | null;
+          error_code: string | null;
+        },
+      ]),
+    );
+    const supplierSchedulers: Partial<Record<CatalogSupplierId, SupplierSyncStatusDto>> = {
+      sumistore: {
+        status: scheduler.status,
+        lastAttemptAt: null,
+        lastSuccessAt: scheduler.lastSuccessAt ?? null,
+        nextRunAt: scheduler.nextRunAt ?? null,
+        lastError: scheduler.lastError ?? null,
+        lastRunStatus: scheduler.lastRunStatus ?? null,
+        intervalSeconds: seconds,
+      },
+    };
+    for (const supplierId of PARTNER_SUPPLIERS) {
+      const intervalSeconds = supplierSyncIntervals[supplierId] ?? 60;
+      const state = readMap.get(supplierId);
+      const lastAttemptAt = state?.last_attempt_at
+        ? new Date(state.last_attempt_at).toISOString()
+        : null;
+      const lastSuccessAt = state?.fetched_at ? new Date(state.fetched_at).toISOString() : null;
+      const lastError = state?.error_code ? String(state.error_code) : null;
+      const lastRunStatus = lastError ? 'FAILED' : lastSuccessAt ? 'SUCCEEDED' : null;
+      const status: CatalogSchedulerDto['status'] =
+        intervalSeconds === 0
+          ? 'DISABLED'
+          : !workerAlive
+            ? 'UNAVAILABLE'
+            : lastError
+              ? 'ERROR'
+              : 'IDLE';
+      const nextRunAt =
+        intervalSeconds > 0 && workerAlive && lastAttemptAt
+          ? new Date(
+              Math.max(Date.now(), Date.parse(lastAttemptAt) + intervalSeconds * 1000),
+            ).toISOString()
+          : null;
+      supplierSchedulers[supplierId] = {
+        status,
+        lastAttemptAt,
+        lastSuccessAt,
+        nextRunAt,
+        lastError,
+        lastRunStatus,
+        intervalSeconds,
+      };
+    }
+
     return {
       available: true,
       values: {
@@ -68,6 +166,8 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
         catalogSyncIntervalSeconds: seconds,
         supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
         catalogScheduler: scheduler,
+        supplierSyncIntervals,
+        supplierSchedulers,
       },
       updatedAt: rows.length
         ? new Date(
@@ -78,13 +178,23 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
         : null,
     };
   }
+
   async function update(patch: AdminSettingsPatch, subject: string): Promise<AdminSettingsDto> {
     if (!pool) throw new Error('SETTINGS_WRITE_UNAVAILABLE');
-    if (
-      patch.catalogSyncIntervalSeconds !== undefined &&
-      ![0, 300, 600, 900, 1800, 3600].includes(patch.catalogSyncIntervalSeconds)
-    )
+    const sumistoreInterval =
+      patch.catalogSyncIntervalSeconds ?? patch.supplierSyncIntervals?.sumistore;
+    if (sumistoreInterval !== undefined && validSyncInterval(sumistoreInterval) === undefined)
       throw new Error('INVALID_SETTINGS_PATCH');
+    if (patch.supplierSyncIntervals) {
+      for (const [key, value] of Object.entries(patch.supplierSyncIntervals)) {
+        if (
+          !MANAGED_SUPPLIERS.includes(key as CatalogSupplierId) ||
+          (value !== undefined && validSyncInterval(value) === undefined)
+        )
+          throw new Error('INVALID_SETTINGS_PATCH');
+      }
+    }
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -99,11 +209,36 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
         "INSERT INTO settings(key,value,updated_by) VALUES('sales_maintenance',jsonb_build_object('enabled',$1::boolean),$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
         [patch.salesMaintenance, actor.id],
       );
-      if (patch.catalogSyncIntervalSeconds !== undefined)
+      if (sumistoreInterval !== undefined)
         await client.query(
           "INSERT INTO settings(key,value,updated_by) VALUES('catalog_sync_interval_seconds',jsonb_build_object('seconds',$1::integer),$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
-          [patch.catalogSyncIntervalSeconds, actor.id],
+          [sumistoreInterval, actor.id],
         );
+      if (patch.supplierSyncIntervals || sumistoreInterval !== undefined) {
+        const existing = (
+          await client.query(
+            "SELECT value FROM settings WHERE key='supplier_sync_intervals' FOR UPDATE",
+          )
+        ).rows[0]?.value as Record<string, unknown> | undefined;
+        const merged: Record<string, number> = {};
+        if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+          for (const id of MANAGED_SUPPLIERS) {
+            const current = validSyncInterval(existing[id]);
+            if (current !== undefined) merged[id] = current;
+          }
+        }
+        if (patch.supplierSyncIntervals) {
+          for (const id of MANAGED_SUPPLIERS) {
+            const nextVal = patch.supplierSyncIntervals[id];
+            if (nextVal !== undefined) merged[id] = nextVal;
+          }
+        }
+        if (sumistoreInterval !== undefined) merged.sumistore = sumistoreInterval;
+        await client.query(
+          "INSERT INTO settings(key,value,updated_by) VALUES('supplier_sync_intervals',$1::jsonb,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
+          [JSON.stringify(merged), actor.id],
+        );
+      }
       for (const [key, value] of [
         ['payment_runtime_enabled', patch.paymentEnabled],
         ['purchase_runtime_enabled', patch.purchaseEnabled],
@@ -122,9 +257,12 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
           subject,
           JSON.stringify({
             keys: Object.keys(patch),
-            ...(patch.catalogSyncIntervalSeconds === undefined
+            ...(sumistoreInterval === undefined
               ? {}
-              : { catalogSyncIntervalSeconds: patch.catalogSyncIntervalSeconds }),
+              : { catalogSyncIntervalSeconds: sumistoreInterval }),
+            ...(patch.supplierSyncIntervals === undefined
+              ? {}
+              : { supplierSyncIntervals: patch.supplierSyncIntervals }),
             ...(patch.paymentEnabled === undefined ? {} : { paymentEnabled: patch.paymentEnabled }),
             ...(patch.purchaseEnabled === undefined
               ? {}

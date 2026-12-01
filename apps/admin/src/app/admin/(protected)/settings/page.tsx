@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Lock, Bot, Sliders, Sun, Moon, Laptop, Check } from 'lucide-react';
+import { RefreshCw, Bot, Sliders, Sun, Moon, Laptop, Check } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Badge';
@@ -13,6 +13,7 @@ import type {
   AdminSettingsDto,
   CatalogSupplierId,
   SupplierSalesControlDto,
+  SupplierSyncStatusDto,
   VuaviaSalesApproval,
 } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
@@ -26,10 +27,77 @@ import { broadcastSupplierSalesChanged } from '@/lib/query-cache';
 type EditableSettings = {
   salesMaintenance: boolean;
   catalogSyncIntervalSeconds: number;
+  supplierSyncIntervals: Partial<Record<CatalogSupplierId, number>>;
   paymentEnabled: boolean;
   purchaseEnabled: boolean;
   botPollingEnabled: boolean;
 };
+
+const SYNC_INTERVAL_OPTIONS: ReadonlyArray<{ seconds: number; label: string }> = [
+  { seconds: 60, label: 'Mỗi 1 phút' },
+  { seconds: 180, label: 'Mỗi 3 phút' },
+  { seconds: 300, label: 'Mỗi 5 phút' },
+  { seconds: 600, label: 'Mỗi 10 phút' },
+  { seconds: 900, label: 'Mỗi 15 phút' },
+  { seconds: 1800, label: 'Mỗi 30 phút' },
+];
+
+const SUPPLIER_CONFIGS: ReadonlyArray<{
+  id: CatalogSupplierId;
+  name: string;
+  description: string;
+  defaultIntervalSeconds: number;
+}> = [
+  {
+    id: 'sumistore',
+    name: 'SumiStore',
+    description:
+      'Bật hoặc tắt nguồn SumiStore cho cả hai kênh. Áp dụng ở lần tải sản phẩm hoặc kiểm tra đặt hàng tiếp theo.',
+    defaultIntervalSeconds: 900,
+  },
+  {
+    id: 'canboso',
+    name: 'CanBoSo',
+    description:
+      'Bật hoặc tắt nguồn CanBoSo cho cả hai kênh. Kiểm tra điều kiện trước khi mở; áp dụng ở lần tải sản phẩm hoặc kiểm tra đặt hàng tiếp theo.',
+    defaultIntervalSeconds: 60,
+  },
+  {
+    id: 'vuavia',
+    name: 'Vuavia',
+    description:
+      'Bật hoặc tắt bán Vuavia cho cả hai kênh. Lần đầu cần chủ cửa hàng xác nhận đơn vị tiền và phê duyệt mua thật. Sản phẩm vẫn dùng giá bán và trạng thái đăng do bạn thiết lập.',
+    defaultIntervalSeconds: 60,
+  },
+  {
+    id: 'nghienai',
+    name: 'NghienAI',
+    description:
+      'Bật hoặc tắt nguồn NghienAI cho cả hai kênh. Hỗ trợ gói giao ngay, cấp theo email và nâng cấp tài khoản. Sản phẩm vẫn dùng giá bán và trạng thái đăng do bạn thiết lập.',
+    defaultIntervalSeconds: 60,
+  },
+];
+
+function formatSyncStatusLabel(
+  status: SupplierSyncStatusDto['status'] | undefined,
+  intervalSeconds: number,
+): string {
+  if (intervalSeconds === 0) return 'Đã tắt';
+  switch (status) {
+    case 'RUNNING':
+      return 'Đang đồng bộ';
+    case 'IDLE':
+      return 'Sẵn sàng';
+    case 'DISABLED':
+      return 'Đã tắt';
+    case 'ERROR':
+      return 'Có lỗi đồng bộ. Kiểm tra kết nối nhà cung cấp.';
+    case 'UNAVAILABLE':
+      return 'Chưa thể tự cập nhật. Hãy kiểm tra kết nối nhà cung cấp và dịch vụ đồng bộ.';
+    default:
+      return 'Chưa xác định';
+  }
+}
 
 export default function SettingsPage() {
   const { handleAuthError, user } = useAdminAuth();
@@ -44,6 +112,9 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
   const [salesMaintenance, setSalesMaintenance] = useState(false);
   const [catalogInterval, setCatalogInterval] = useState(0);
+  const [supplierIntervals, setSupplierIntervals] = useState<
+    Partial<Record<CatalogSupplierId, number>>
+  >({});
   const [paymentEnabled, setPaymentEnabled] = useState(false);
   const [purchaseEnabled, setPurchaseEnabled] = useState(false);
   const [botPollingEnabled, setBotPollingEnabled] = useState(false);
@@ -70,6 +141,23 @@ export default function SettingsPage() {
     }
   }, []);
 
+  const applySettingsValues = useCallback((dto: AdminSettingsDto) => {
+    setSettings(dto);
+    const values = dto.values;
+    if (!values) return;
+    setSalesMaintenance(values.salesMaintenance);
+    setCatalogInterval(values.catalogSyncIntervalSeconds);
+    setSupplierIntervals({
+      sumistore: values.catalogSyncIntervalSeconds,
+      canboso: values.supplierSyncIntervals?.canboso ?? 60,
+      vuavia: values.supplierSyncIntervals?.vuavia ?? 60,
+      nghienai: values.supplierSyncIntervals?.nghienai ?? 60,
+    });
+    setPaymentEnabled(values.paymentRuntimeMode !== 'disabled');
+    setPurchaseEnabled(values.purchaseRuntimeMode !== 'disabled');
+    setBotPollingEnabled(values.botPollingEnabled);
+  }, []);
+
   const fetchSettings = useCallback(
     async (signal?: AbortSignal) => {
       setIsLoading(true);
@@ -77,14 +165,7 @@ export default function SettingsPage() {
       try {
         const data = await dataProvider.getSettings({ signal });
         if (signal?.aborted) return;
-        setSettings(data);
-        if (data.values) setSalesMaintenance(data.values.salesMaintenance);
-        if (data.values) setCatalogInterval(data.values.catalogSyncIntervalSeconds);
-        if (data.values) {
-          setPaymentEnabled(data.values.paymentRuntimeMode !== 'disabled');
-          setPurchaseEnabled(data.values.purchaseRuntimeMode !== 'disabled');
-          setBotPollingEnabled(data.values.botPollingEnabled);
-        }
+        applySettingsValues(data);
         const health = await Promise.allSettled([
           dataProvider.getCatalogSupplierHealth('sumistore', { signal }),
           dataProvider.getCatalogSupplierHealth('canboso', { signal }),
@@ -107,7 +188,7 @@ export default function SettingsPage() {
         setIsLoading(false);
       }
     },
-    [dataProvider, handleAuthError],
+    [applySettingsValues, dataProvider, handleAuthError],
   );
 
   useEffect(() => {
@@ -125,38 +206,33 @@ export default function SettingsPage() {
   const schedulePending =
     Boolean(flags?.catalogSyncIntervalSeconds) &&
     scheduler?.appliedIntervalSeconds !== flags?.catalogSyncIntervalSeconds;
-  const schedulerText =
-    flags?.catalogSyncIntervalSeconds === 0
-      ? 'Đã tắt'
-      : schedulerStale && flags?.catalogSyncIntervalSeconds
-        ? 'Chưa thể tự cập nhật. Hãy kiểm tra dịch vụ đồng bộ.'
-        : schedulePending
-          ? 'Đang chờ hệ thống áp dụng cấu hình mới.'
-          : scheduler?.status === 'RUNNING'
-            ? 'Đang đồng bộ'
-            : scheduler?.status === 'IDLE'
-              ? 'Sẵn sàng'
-              : scheduler?.status === 'DISABLED'
-                ? 'Đã tắt'
-                : scheduler?.status === 'ERROR'
-                  ? 'Có lỗi đồng bộ. Kiểm tra kết nối nhà cung cấp.'
-                  : scheduler?.status === 'UNAVAILABLE'
-                    ? 'Chưa thể tự cập nhật. Hãy kiểm tra kết nối nhà cung cấp và dịch vụ đồng bộ.'
-                    : 'Chưa xác định';
+
   const persistSettings = async (patch: Partial<EditableSettings>) => {
     if (saveLock.current) return;
     const previous: EditableSettings = {
       salesMaintenance,
       catalogSyncIntervalSeconds: catalogInterval,
+      supplierSyncIntervals: { ...supplierIntervals },
       paymentEnabled,
       purchaseEnabled,
       botPollingEnabled,
     };
-    const next = { ...previous, ...patch };
+    const next: EditableSettings = {
+      ...previous,
+      ...patch,
+      supplierSyncIntervals: {
+        ...previous.supplierSyncIntervals,
+        ...(patch.supplierSyncIntervals ?? {}),
+        ...(patch.catalogSyncIntervalSeconds !== undefined
+          ? { sumistore: patch.catalogSyncIntervalSeconds }
+          : {}),
+      },
+    };
     saveLock.current = true;
     setIsSaving(true);
     setSalesMaintenance(next.salesMaintenance);
     setCatalogInterval(next.catalogSyncIntervalSeconds);
+    setSupplierIntervals(next.supplierSyncIntervals);
     setPaymentEnabled(next.paymentEnabled);
     setPurchaseEnabled(next.purchaseEnabled);
     setBotPollingEnabled(next.botPollingEnabled);
@@ -165,12 +241,7 @@ export default function SettingsPage() {
         salesMaintenance: next.salesMaintenance,
         ...patch,
       });
-      setSettings(updated);
-      setSalesMaintenance(Boolean(updated.values?.salesMaintenance));
-      setCatalogInterval(updated.values?.catalogSyncIntervalSeconds ?? 0);
-      setPaymentEnabled(updated.values?.paymentRuntimeMode !== 'disabled');
-      setPurchaseEnabled(updated.values?.purchaseRuntimeMode !== 'disabled');
-      setBotPollingEnabled(Boolean(updated.values?.botPollingEnabled));
+      applySettingsValues(updated);
       if (patch.paymentEnabled !== undefined || patch.purchaseEnabled !== undefined) {
         notifications.warning(
           'Đã lưu cấu hình, chờ áp dụng',
@@ -184,6 +255,7 @@ export default function SettingsPage() {
     } catch (err) {
       setSalesMaintenance(previous.salesMaintenance);
       setCatalogInterval(previous.catalogSyncIntervalSeconds);
+      setSupplierIntervals(previous.supplierSyncIntervals);
       setPaymentEnabled(previous.paymentEnabled);
       setPurchaseEnabled(previous.purchaseEnabled);
       setBotPollingEnabled(previous.botPollingEnabled);
@@ -262,52 +334,87 @@ export default function SettingsPage() {
     }
   };
 
-  const renderSupplierSwitch = (supplierId: CatalogSupplierId, label: string) => {
-    const status = supplierSales[supplierId];
-    const disabled =
-      !status ||
-      supplierSalesMutating !== null ||
-      isSaving ||
-      (supplierId === 'vuavia' && !status.enabled && user?.role !== 'OWNER') ||
-      (!status.enabled && !status.runtimePurchaseEnabled);
-    return (
-      <div className="flex items-center justify-end gap-3 shrink-0">
-        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-          {status
-            ? status.enabled
-              ? `${status.enabledOfferCount} sản phẩm đang bán`
-              : 'Đang tắt'
-            : 'Chưa tải trạng thái'}
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={Boolean(status?.enabled)}
-          aria-busy={supplierSalesMutating === supplierId}
-          aria-label={`Bật tắt bán ${label}`}
-          title={
-            supplierId === 'vuavia' && !status?.enabled && user?.role !== 'OWNER'
-              ? 'Chỉ chủ cửa hàng được bật nguồn Vuavia'
-              : !status?.runtimePurchaseEnabled && !status?.enabled
-                ? 'Tính năng nhập hàng chưa được bật'
-                : undefined
-          }
-          onClick={() => void toggleSupplierSales(supplierId)}
-          disabled={disabled}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            status?.enabled ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white transition-transform ${
-              status?.enabled ? 'translate-x-6' : 'translate-x-1'
-            }`}
-          />
-        </button>
-      </div>
-    );
+  const getSupplierSyncSummary = (supplierId: CatalogSupplierId, intervalSeconds: number) => {
+    if (supplierId === 'sumistore') {
+      const label =
+        intervalSeconds === 0
+          ? 'Đã tắt'
+          : schedulerStale && intervalSeconds
+            ? 'Chưa thể tự cập nhật. Hãy kiểm tra dịch vụ đồng bộ.'
+            : schedulePending
+              ? 'Đang chờ hệ thống áp dụng cấu hình mới.'
+              : formatSyncStatusLabel(scheduler?.status, intervalSeconds);
+      return {
+        label,
+        lastSuccessAt: scheduler?.lastSuccessAt ?? null,
+        lastRunStatus: scheduler?.lastRunStatus ?? null,
+        nextRunAt: !schedulerStale && !schedulePending ? (scheduler?.nextRunAt ?? null) : null,
+      };
+    }
+
+    const syncState = flags?.supplierSchedulers?.[supplierId];
+    return {
+      label: formatSyncStatusLabel(syncState?.status, intervalSeconds),
+      lastSuccessAt: syncState?.lastSuccessAt ?? null,
+      lastRunStatus: syncState?.lastRunStatus ?? null,
+      nextRunAt: intervalSeconds > 0 ? (syncState?.nextRunAt ?? null) : null,
+    };
   };
+
+  const enabledSupplierCount = SUPPLIER_CONFIGS.filter(
+    (supplier) => supplierSales[supplier.id]?.enabled,
+  ).length;
+
+  const operationControls: ReadonlyArray<{
+    key: string;
+    title: string;
+    scope: string;
+    description: string;
+    checked: boolean;
+    ariaLabel: string;
+    onToggle: () => void;
+  }> = [
+    {
+      key: 'salesMaintenance',
+      title: 'Tạm dừng nhận đơn',
+      scope: 'Bot + Website',
+      description:
+        'Áp dụng ngay cho đơn mới trên Telegram và website. Không hủy đơn đã tạo; khách vẫn xem được sản phẩm và tra cứu đơn cũ.',
+      checked: salesMaintenance,
+      ariaLabel: 'Bật tắt tạm dừng nhận đơn',
+      onToggle: () => void persistSettings({ salesMaintenance: !salesMaintenance }),
+    },
+    {
+      key: 'purchaseEnabled',
+      title: 'Nhập hàng khi có đơn',
+      scope: 'Bot + Website',
+      description:
+        'Cho phép mua hàng từ nhà cung cấp và tạo đơn mới. Khi tắt, đơn cũ vẫn tra cứu được; việc mua và giao hàng tự động tạm dừng sau khi khởi động lại hệ thống.',
+      checked: purchaseEnabled,
+      ariaLabel: 'Bật tắt nhập hàng khi có đơn',
+      onToggle: () => void persistSettings({ purchaseEnabled: !purchaseEnabled }),
+    },
+    {
+      key: 'paymentEnabled',
+      title: 'Thanh toán trực tuyến',
+      scope: 'Bot + Website',
+      description:
+        'Điều khiển thanh toán payOS chung cho Telegram và website. Cấu hình đã lưu áp dụng sau khi khởi động lại hệ thống.',
+      checked: paymentEnabled,
+      ariaLabel: 'Bật tắt thanh toán trực tuyến',
+      onToggle: () => void persistSettings({ paymentEnabled: !paymentEnabled }),
+    },
+    {
+      key: 'botPollingEnabled',
+      title: 'Nhận tin nhắn Telegram',
+      scope: 'Chỉ Bot Telegram',
+      description:
+        'Cho phép Bot nhận tin nhắn và nút bấm của khách. Áp dụng ở lượt nhận tin tiếp theo; website không bị ảnh hưởng (yêu cầu Bot đang được bật nhận tin).',
+      checked: botPollingEnabled,
+      ariaLabel: 'Bật tắt nhận tin nhắn Telegram',
+      onToggle: () => void persistSettings({ botPollingEnabled: !botPollingEnabled }),
+    },
+  ];
 
   return (
     <AdminShell
@@ -334,7 +441,7 @@ export default function SettingsPage() {
                   void refreshBadges({ force: true });
                 }}
                 disabled={isLoading}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                className="h-9 rounded-none inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
@@ -389,256 +496,250 @@ export default function SettingsPage() {
               />
             )}
 
-            {/* Saved operational settings and their application scope */}
+            {/* Saved operational settings grouped into 3 clean flat sections */}
             {!isLoading && !error && flags && (
-              <div className="space-y-5">
-                {/* Core Feature Flags Grid */}
-                <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                  {/* Sales Maintenance */}
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Tạm dừng nhận đơn
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Áp dụng ngay cho đơn mới trên Telegram và website. Không hủy đơn đã tạo;
-                        khách vẫn xem được sản phẩm và tra cứu đơn cũ.
-                      </p>
-                    </div>
-
-                    {renderSettingSwitch(
-                      salesMaintenance,
-                      () => void persistSettings({ salesMaintenance: !salesMaintenance }),
-                      'Bật tắt tạm dừng nhận đơn',
-                      isSaving,
-                    )}
-                  </div>
-
-                  {/* Live Purchase Enabled */}
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Nhập hàng khi có đơn
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép mua hàng từ nhà cung cấp và tạo đơn mới. Khi tắt, đơn cũ vẫn tra
-                        cứu được; việc mua và giao hàng tự động tạm dừng sau khi khởi động lại hệ thống.
-                      </p>
-                    </div>
-                    {renderSettingSwitch(
-                      purchaseEnabled,
-                      () => void persistSettings({ purchaseEnabled: !purchaseEnabled }),
-                      'Bật tắt nhập hàng khi có đơn',
-                      isSaving,
-                    )}
-                  </div>
-
-                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Bán nguồn SumiStore
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bật hoặc tắt nguồn SumiStore cho cả hai kênh. Áp dụng ở lần tải sản phẩm
-                        hoặc kiểm tra đặt hàng tiếp theo.
-                      </p>
-                    </div>
-                    {renderSupplierSwitch('sumistore', 'SumiStore')}
-                  </div>
-
-                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Bán nguồn CanBoSo
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bật hoặc tắt nguồn CanBoSo cho cả hai kênh. Kiểm tra điều kiện trước khi mở;
-                        áp dụng ở lần tải sản phẩm hoặc kiểm tra đặt hàng tiếp theo.
-                      </p>
-                    </div>
-                    {renderSupplierSwitch('canboso', 'CanBoSo')}
-                  </div>
-
-                  {/* payOS Live Enabled */}
-                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Bán nguồn Vuavia
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bật hoặc tắt bán Vuavia cho cả hai kênh. Lần đầu cần chủ cửa hàng xác nhận
-                        đơn vị tiền và phê duyệt mua thật. Sản phẩm vẫn dùng giá bán và trạng thái
-                        đăng do bạn thiết lập.
-                      </p>
-                    </div>
-                    {renderSupplierSwitch('vuavia', 'Vuavia')}
-                  </div>
-
-                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Bán nguồn NghienAI
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bật hoặc tắt nguồn NghienAI cho cả hai kênh. Hỗ trợ gói giao ngay, cấp theo
-                        email và nâng cấp tài khoản. Sản phẩm vẫn dùng giá bán và trạng thái đăng do
-                        bạn thiết lập.
-                      </p>
-                    </div>
-                    {renderSupplierSwitch('nghienai', 'NghienAI')}
-                  </div>
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Thanh toán trực tuyến
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Điều khiển thanh toán payOS chung cho Telegram và website. Cấu hình đã lưu
-                        áp dụng sau khi khởi động lại hệ thống.
-                      </p>
-                    </div>
-                    {renderSettingSwitch(
-                      paymentEnabled,
-                      () => void persistSettings({ paymentEnabled: !paymentEnabled }),
-                      'Bật tắt thanh toán trực tuyến',
-                      isSaving,
-                    )}
-                  </div>
-
-                  {/* Bot Polling */}
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Nhận tin nhắn Telegram
-                        </span>
-                        <StatusBadge tone="info">Chỉ Bot Telegram</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép Bot nhận tin nhắn và nút bấm của khách. Áp dụng ở lượt nhận tin
-                        tiếp theo; website không bị ảnh hưởng (yêu cầu Bot đang được bật nhận tin).
-                      </p>
-                    </div>
-                    {renderSettingSwitch(
-                      botPollingEnabled,
-                      () => void persistSettings({ botPollingEnabled: !botPollingEnabled }),
-                      'Bật tắt nhận tin nhắn Telegram',
-                      isSaving,
-                    )}
-                  </div>
-
-                  {/* Timing & Freshness Parameters */}
-                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Tần suất cập nhật SumiStore
-                        </span>
-                        <StatusBadge tone="info">Bot + Website</StatusBadge>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Lịch cập nhật giá và tồn kho SumiStore dùng chung cho hai kênh. Tự nhận thay
-                        đổi sau khoảng 10 giây. CanBoSo cập nhật riêng khoảng 60 giây/lần, kể cả khi
-                        tắt tự động SumiStore. Vuavia cũng cập nhật riêng khoảng 60 giây/lần.
-                      </p>
-                    </div>
-                    <select
-                      aria-label="Tần suất cập nhật SumiStore"
-                      value={catalogInterval}
-                      onChange={(event) =>
-                        void persistSettings({
-                          catalogSyncIntervalSeconds: Number(event.target.value),
-                        })
-                      }
-                      disabled={isSaving}
-                      className="form-field font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-3 transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      <option value={0}>Tắt tự động SumiStore</option>
-                      <option value={300}>Mỗi 5 phút</option>
-                      <option value={600}>Mỗi 10 phút</option>
-                      <option value={900}>Mỗi 15 phút</option>
-                      <option value={1800}>Mỗi 30 phút</option>
-                      <option value={3600}>Mỗi 60 phút</option>
-                    </select>
-                  </div>
-
-                  {/* Supplier Data Max Age */}
-                  <div
-                    className="p-3 sm:px-4.5 sm:pb-4 text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50/50 dark:bg-slate-800/40"
-                    aria-label="Trạng thái tự đồng bộ"
+              <div className="space-y-6">
+                {/* Section 1: Operations & Sales Channels */}
+                <section aria-labelledby="settings-section-operations" className="space-y-2.5">
+                  <h2
+                    id="settings-section-operations"
+                    className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                   >
-                    <span>
-                      Trạng thái cập nhật:{' '}
-                      <strong className="text-slate-700 dark:text-slate-300">
-                        {schedulerText}
-                      </strong>
+                    Vận hành &amp; Kênh bán
+                  </h2>
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-none divide-y divide-slate-100 dark:divide-slate-800">
+                    {operationControls.map((control) => (
+                      <div
+                        key={control.key}
+                        className="p-4 sm:px-5 flex items-center justify-between gap-4"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              {control.title}
+                            </span>
+                            <StatusBadge tone="info">{control.scope}</StatusBadge>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {control.description}
+                          </p>
+                        </div>
+                        {renderSettingSwitch(
+                          control.checked,
+                          control.onToggle,
+                          control.ariaLabel,
+                          isSaving,
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Section 2: Suppliers & Synchronization */}
+                <section aria-labelledby="settings-section-suppliers" className="space-y-2.5 mt-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="settings-section-suppliers"
+                      className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                    >
+                      Nguồn hàng &amp; Đồng bộ
+                    </h2>
+                    <span className="inline-flex h-6 items-center rounded-none border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                      {enabledSupplierCount}/{SUPPLIER_CONFIGS.length} nguồn đang bật
                     </span>
-                    {scheduler?.lastSuccessAt && (
-                      <span className="tabular-nums">
-                        Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}
-                      </span>
-                    )}
-                    {scheduler?.lastRunStatus && (
-                      <span>
-                        Kết quả lần cuối:{' '}
-                        <strong className="text-slate-700 dark:text-slate-300">
-                          {scheduler.lastRunStatus === 'SUCCEEDED'
-                            ? 'Thành công'
-                            : scheduler.lastRunStatus === 'FAILED'
-                              ? 'Có lỗi'
-                              : 'Đang xử lý'}
-                        </strong>
-                      </span>
-                    )}
-                    {!schedulerStale && !schedulePending && scheduler?.nextRunAt && (
-                      <span className="tabular-nums">
-                        Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}
-                      </span>
-                    )}
                   </div>
 
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-none divide-y divide-slate-100 dark:divide-slate-800">
+                    {SUPPLIER_CONFIGS.map((supplier) => {
+                      const status = supplierSales[supplier.id];
+                      const isOff = !status?.enabled;
+                      const intervalValue =
+                        supplierIntervals[supplier.id] ?? supplier.defaultIntervalSeconds;
+                      const syncSummary = getSupplierSyncSummary(supplier.id, intervalValue);
+                      const hasCustomOption =
+                        intervalValue !== 0 &&
+                        !SYNC_INTERVAL_OPTIONS.some((opt) => opt.seconds === intervalValue);
+                      const toggleDisabled =
+                        !status ||
+                        supplierSalesMutating !== null ||
+                        isSaving ||
+                        (supplier.id === 'vuavia' && !status.enabled && user?.role !== 'OWNER') ||
+                        (!status.enabled && !status.runtimePurchaseEnabled);
+
+                      return (
+                        <div
+                          key={supplier.id}
+                          className="p-4 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                        >
+                          {/* Supplier details + scheduler status sub-text */}
+                          <div
+                            className={`flex-1 min-w-0 space-y-1 transition-opacity ${
+                              isOff ? 'opacity-60' : ''
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                {supplier.name}
+                              </span>
+                              <StatusBadge tone="info">Bot + Website</StatusBadge>
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {supplier.description}
+                            </p>
+                            <div
+                              className="pt-0.5 text-xs text-slate-400 dark:text-slate-500 flex flex-wrap gap-x-3 gap-y-1 tabular-nums"
+                              aria-label={`Trạng thái tự đồng bộ ${supplier.name}`}
+                            >
+                              <span>
+                                Trạng thái cập nhật:{' '}
+                                <strong className="font-medium text-slate-500 dark:text-slate-400">
+                                  {syncSummary.label}
+                                </strong>
+                              </span>
+                              {syncSummary.lastSuccessAt && (
+                                <span>
+                                  Thành công gần nhất:{' '}
+                                  {formatShortDateTimeVi(syncSummary.lastSuccessAt)}
+                                </span>
+                              )}
+                              {syncSummary.lastRunStatus && (
+                                <span>
+                                  Kết quả lần cuối:{' '}
+                                  <strong className="font-medium text-slate-500 dark:text-slate-400">
+                                    {syncSummary.lastRunStatus === 'SUCCEEDED'
+                                      ? 'Thành công'
+                                      : syncSummary.lastRunStatus === 'FAILED'
+                                        ? 'Có lỗi'
+                                        : 'Đang xử lý'}
+                                  </strong>
+                                </span>
+                              )}
+                              {syncSummary.nextRunAt && (
+                                <span>
+                                  Lần tiếp theo: {formatShortDateTimeVi(syncSummary.nextRunAt)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Aligned right controls: [Sync select] -> [Count] -> [Toggle] */}
+                          <div className="w-full md:w-auto flex flex-wrap md:flex-nowrap items-center justify-between md:justify-end gap-3 shrink-0">
+                            <div
+                              className={`md:w-[196px] flex md:justify-end transition-opacity ${
+                                isOff ? 'opacity-60' : ''
+                              }`}
+                            >
+                              <select
+                                aria-label={`Tần suất cập nhật ${supplier.name}`}
+                                value={intervalValue}
+                                onChange={(event) => {
+                                  const nextSeconds = Number(event.target.value);
+                                  void persistSettings({
+                                    ...(supplier.id === 'sumistore'
+                                      ? { catalogSyncIntervalSeconds: nextSeconds }
+                                      : {}),
+                                    supplierSyncIntervals: {
+                                      ...supplierIntervals,
+                                      [supplier.id]: nextSeconds,
+                                    },
+                                  });
+                                }}
+                                disabled={isSaving}
+                                className="h-9 w-full md:w-[196px] rounded-none border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 disabled:opacity-50"
+                              >
+                                <option value={0}>Tắt tự động {supplier.name}</option>
+                                {SYNC_INTERVAL_OPTIONS.map((opt) => (
+                                  <option key={opt.seconds} value={opt.seconds}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                                {hasCustomOption && (
+                                  <option value={intervalValue}>Mỗi {intervalValue} giây</option>
+                                )}
+                              </select>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-3 ml-auto md:ml-0 shrink-0">
+                              <span
+                                className={`text-xs text-slate-500 dark:text-slate-400 tabular-nums md:w-[148px] text-right whitespace-nowrap transition-opacity ${
+                                  isOff ? 'opacity-60' : ''
+                                }`}
+                              >
+                                {status
+                                  ? status.enabled
+                                    ? `${status.enabledOfferCount} sản phẩm đang bán`
+                                    : 'Đang tắt'
+                                  : 'Chưa tải trạng thái'}
+                              </span>
+
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={Boolean(status?.enabled)}
+                                aria-busy={supplierSalesMutating === supplier.id}
+                                aria-label={`Bật tắt bán ${supplier.name}`}
+                                title={
+                                  supplier.id === 'vuavia' &&
+                                  !status?.enabled &&
+                                  user?.role !== 'OWNER'
+                                    ? 'Chỉ chủ cửa hàng được bật nguồn Vuavia'
+                                    : !status?.runtimePurchaseEnabled && !status?.enabled
+                                      ? 'Tính năng nhập hàng chưa được bật'
+                                      : undefined
+                                }
+                                onClick={() => void toggleSupplierSales(supplier.id)}
+                                disabled={toggleDisabled}
+                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                                  status?.enabled
+                                    ? 'bg-brand-500'
+                                    : 'bg-slate-300 dark:bg-slate-700'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white transition-transform ${
+                                    status?.enabled ? 'translate-x-6' : 'translate-x-1'
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Section 3: Cache */}
+                <section aria-labelledby="settings-section-cache" className="space-y-2.5 mt-6">
+                  <h2
+                    id="settings-section-cache"
+                    className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                  >
+                    Bộ nhớ đệm (Cache)
+                  </h2>
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-none divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 block">
                           Thời gian giữ dữ liệu sản phẩm
                         </span>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Sau khoảng thời gian này, hệ thống sẽ yêu cầu cập nhật lại giá và số
+                          lượng.
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Sau khoảng thời gian này, hệ thống sẽ yêu cầu cập nhật lại giá và số lượng.
-                      </p>
-                    </div>
-                    <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-none tabular-nums">
-                      {flags.supplierDataMaxAgeSeconds} giây
+                      <div className="inline-flex h-9 items-center self-start sm:self-auto rounded-none border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap shrink-0">
+                        {flags.supplierDataMaxAgeSeconds} giây
+                      </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Theme Settings Section */}
                 <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3.5">
                   <div className="space-y-1">
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                    <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       Giao diện
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -680,14 +781,22 @@ export default function SettingsPage() {
                           }`}
                         >
                           <div
-                            className={`p-2 rounded-none ${active ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}
+                            className={`p-2 rounded-none ${
+                              active
+                                ? 'bg-brand-500 text-white'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                            }`}
                           >
                             <Icon className="w-4 h-4" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
                               <span
-                                className={`text-xs font-bold ${active ? 'text-brand-900 dark:text-brand-200' : 'text-slate-800 dark:text-slate-200'}`}
+                                className={`text-xs font-bold ${
+                                  active
+                                    ? 'text-brand-900 dark:text-brand-200'
+                                    : 'text-slate-800 dark:text-slate-200'
+                                }`}
                               >
                                 {item.label}
                               </span>

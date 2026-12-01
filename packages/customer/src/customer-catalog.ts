@@ -203,8 +203,7 @@ export class CustomerCatalog {
         native.price_currency !== 'VND' ||
         !this.pricing.can(native, !lock) ||
         (native.supplier_id === 'vuavia' &&
-          (Date.now() - new Date(native.synced_at).getTime() > 60000 ||
-            Date.now() - new Date(native.synced_at).getTime() < -5000))
+          Date.now() - new Date(native.synced_at).getTime() < -5000)
       )
         return null;
       return {

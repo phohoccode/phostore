@@ -2,6 +2,7 @@ import cron, { type ScheduledTask } from 'node-cron';
 import { failJob, type ClaimedJob, type Pool } from '@sumistore/database';
 import {
   CatalogError,
+  SUPPLIER_SYNC_INTERVAL_SECONDS,
   type CatalogRepository,
   type CatalogSync,
   type SyncInput,
@@ -11,8 +12,26 @@ import {
   type NghienaiReadService,
 } from '@sumistore/catalog';
 
-// One minute remains unavailable until the supplier's quota is verified.
-export const CATALOG_INTERVALS = [0, 300, 600, 900, 1800, 3600] as const;
+export const CATALOG_INTERVALS = SUPPLIER_SYNC_INTERVAL_SECONDS;
+const PARTNER_VALID_INTERVALS = new Set<number>(CATALOG_INTERVALS);
+
+function partnerIntervalSeconds(raw: unknown): number {
+  return typeof raw === 'number' && Number.isInteger(raw) && PARTNER_VALID_INTERVALS.has(raw)
+    ? raw
+    : 60;
+}
+
+function adjustPartnerNextRun(
+  prevSeconds: number,
+  nextSeconds: number,
+  currentNextAt: number,
+  now: number,
+): number {
+  if (nextSeconds === 0) return 0;
+  if (prevSeconds === 0) return now;
+  if (prevSeconds !== nextSeconds) return Math.min(currentNextAt || now, now + nextSeconds * 1000);
+  return currentNextAt;
+}
 export type SchedulerOptions = {
   pool: Pool;
   sync: CatalogSync | undefined;
@@ -41,6 +60,37 @@ export function createCatalogScheduler(options: SchedulerOptions) {
   let vuaviaRefresh: Promise<void> | undefined;
   let nextNghienaiReadAt = 0;
   let nghienaiRefresh: Promise<void> | undefined;
+  let prevCanbosoInterval = 60;
+  let prevVuaviaInterval = 60;
+  let prevNghienaiInterval = 60;
+
+  function launchSnapshotRefresh(
+    supplierId: 'vuavia' | 'nghienai',
+    service: VuaviaReadService | NghienaiReadService,
+    endpoints: readonly ('products' | 'balance')[],
+    failCode: string,
+    onDone: () => void,
+  ): Promise<void> {
+    // Full pagination may take 120s. Its own DB lock/cooldown protects refreshes;
+    // do not hold up existing suppliers or their durable scheduling work.
+    return (async () => {
+      for (const endpoint of endpoints) {
+        try {
+          await service.refreshMetadata(endpoint);
+        } catch {
+          console.warn(
+            JSON.stringify({
+              service: 'catalog-scheduler',
+              supplierId,
+              endpoint,
+              code: failCode,
+            }),
+          );
+        }
+      }
+    })().finally(onDone);
+  }
+
   async function tick() {
     if (stopped) return;
     const client = await options.pool.connect();
@@ -53,59 +103,82 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       ).rows[0].locked as boolean;
       if (!locked) return;
       const now = options.now?.() ?? Date.now();
-      if (options.vuaviaRead?.isConfigured && !vuaviaRefresh && now >= nextVuaviaReadAt) {
-        nextVuaviaReadAt = now + 60_000;
-        const service = options.vuaviaRead;
-        // Full pagination may take 120s. Its own DB lock/cooldown protects refreshes;
-        // do not hold up existing suppliers or their durable scheduling work.
-        vuaviaRefresh = (async () => {
-          for (const endpoint of ['products', 'balance'] as const) {
-            try {
-              await service.refreshMetadata(endpoint);
-            } catch {
-              console.warn(
-                JSON.stringify({
-                  service: 'catalog-scheduler',
-                  supplierId: 'vuavia',
-                  endpoint,
-                  code: 'VUAVIA_REFRESH_FAILED',
-                }),
-              );
-            }
-          }
-        })().finally(() => {
-          vuaviaRefresh = undefined;
-        });
+      const rows = (
+        await client.query(
+          "SELECT key,value,updated_at,updated_by FROM settings WHERE key IN ('catalog_sync_interval_seconds','supplier_sync_intervals','catalog_sync_scheduler')",
+        )
+      ).rows;
+      const rawPartnerIntervals = rows.find((r) => r.key === 'supplier_sync_intervals')?.value as
+        | Record<string, unknown>
+        | undefined;
+      const canbosoInterval = partnerIntervalSeconds(rawPartnerIntervals?.canboso);
+      const vuaviaInterval = partnerIntervalSeconds(rawPartnerIntervals?.vuavia);
+      const nghienaiInterval = partnerIntervalSeconds(rawPartnerIntervals?.nghienai);
+
+      nextCanbosoReadAt = adjustPartnerNextRun(
+        prevCanbosoInterval,
+        canbosoInterval,
+        nextCanbosoReadAt,
+        now,
+      );
+      nextVuaviaReadAt = adjustPartnerNextRun(
+        prevVuaviaInterval,
+        vuaviaInterval,
+        nextVuaviaReadAt,
+        now,
+      );
+      nextNghienaiReadAt = adjustPartnerNextRun(
+        prevNghienaiInterval,
+        nghienaiInterval,
+        nextNghienaiReadAt,
+        now,
+      );
+      prevCanbosoInterval = canbosoInterval;
+      prevVuaviaInterval = vuaviaInterval;
+      prevNghienaiInterval = nghienaiInterval;
+
+      if (
+        vuaviaInterval > 0 &&
+        options.vuaviaRead?.isConfigured &&
+        !vuaviaRefresh &&
+        now >= nextVuaviaReadAt
+      ) {
+        const delayMs = vuaviaInterval * 1000;
+        nextVuaviaReadAt = now + delayMs;
+        vuaviaRefresh = launchSnapshotRefresh(
+          'vuavia',
+          options.vuaviaRead,
+          ['products', 'balance'],
+          'VUAVIA_REFRESH_FAILED',
+          () => {
+            if (!options.now) nextVuaviaReadAt = Date.now() + delayMs;
+            vuaviaRefresh = undefined;
+          },
+        );
       }
-      if (options.nghienaiRead?.isConfigured && !nghienaiRefresh && now >= nextNghienaiReadAt) {
-        nextNghienaiReadAt = now + 60_000;
-        const service = options.nghienaiRead;
+      if (
+        nghienaiInterval > 0 &&
+        options.nghienaiRead?.isConfigured &&
+        !nghienaiRefresh &&
+        now >= nextNghienaiReadAt
+      ) {
+        const delayMs = nghienaiInterval * 1000;
+        nextNghienaiReadAt = now + delayMs;
         const endpoints: Array<'products' | 'balance'> = options.balanceSync
           ? ['products']
           : ['products', 'balance'];
-        nghienaiRefresh = (async () => {
-          for (const endpoint of endpoints) {
-            try {
-              await service.refreshMetadata(endpoint);
-            } catch {
-              console.warn(
-                JSON.stringify({
-                  service: 'catalog-scheduler',
-                  supplierId: 'nghienai',
-                  endpoint,
-                  code: 'NGHIENAI_REFRESH_FAILED',
-                }),
-              );
-            }
-          }
-        })().finally(() => {
-          nghienaiRefresh = undefined;
-        });
+        nghienaiRefresh = launchSnapshotRefresh(
+          'nghienai',
+          options.nghienaiRead,
+          endpoints,
+          'NGHIENAI_REFRESH_FAILED',
+          () => {
+            if (!options.now) nextNghienaiReadAt = Date.now() + delayMs;
+            nghienaiRefresh = undefined;
+          },
+        );
       }
-      if (options.canbosoRead && now >= nextCanbosoReadAt) {
-        // CanBoSo products/balance are snapshot reads with a 60-second TTL.
-        // Keep this independent from the legacy SumiStore catalog cadence,
-        // including when CATALOG_SYNC_INTERVAL_SECONDS=0.
+      if (canbosoInterval > 0 && options.canbosoRead && now >= nextCanbosoReadAt) {
         const endpoints: Array<'products' | 'balance'> = options.balanceSync
           ? ['products']
           : ['products', 'balance'];
@@ -125,7 +198,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
             );
           }
         }
-        nextCanbosoReadAt = now + 60_000;
+        nextCanbosoReadAt = now + canbosoInterval * 1000;
       }
       if (options.balanceSync && now >= nextMultiSupplierBalanceAt) {
         try {
@@ -157,11 +230,6 @@ export function createCatalogScheduler(options: SchedulerOptions) {
         }
         nextMultiSupplierBalanceAt = now + 60_000;
       }
-      const rows = (
-        await client.query(
-          "SELECT key,value,updated_at,updated_by FROM settings WHERE key IN ('catalog_sync_interval_seconds','catalog_sync_scheduler')",
-        )
-      ).rows;
       const config = rows.find((r) => r.key === 'catalog_sync_interval_seconds');
       const previous = rows.find((r) => r.key === 'catalog_sync_scheduler')?.value ?? {};
       const envSeconds = options.intervalSeconds;

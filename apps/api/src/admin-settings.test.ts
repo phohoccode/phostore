@@ -101,3 +101,31 @@ test('settings store rejects non-owner writes', async () => {
     /ADMIN_OWNER_REQUIRED/,
   );
 });
+
+test('settings store persists per-supplier sync intervals (1-30m / off) and exposes supplier schedulers', async () => {
+  const subject = 'settings-supplier-intervals-owner';
+  await db.pool.query("INSERT INTO admin_users(auth_subject,role) VALUES($1,'OWNER')", [subject]);
+  await db.pool.query(
+    `INSERT INTO supplier_read_state(supplier_id, endpoint, fetched_at, last_attempt_at, error_code)
+     VALUES ('nghienai', 'products', clock_timestamp(), clock_timestamp(), NULL)
+     ON CONFLICT(supplier_id, endpoint) DO UPDATE SET fetched_at=excluded.fetched_at, last_attempt_at=excluded.last_attempt_at, error_code=NULL`,
+  );
+  const store = createAdminSettingsStore(db.pool, parseEnv({ APP_ENV: 'test' }));
+  const updated = await store.update(
+    {
+      salesMaintenance: false,
+      supplierSyncIntervals: { sumistore: 60, canboso: 300, vuavia: 1800, nghienai: 0 },
+    },
+    subject,
+  );
+  assert.equal(updated.values?.catalogSyncIntervalSeconds, 60);
+  assert.deepEqual(updated.values?.supplierSyncIntervals, {
+    sumistore: 60,
+    canboso: 300,
+    vuavia: 1800,
+    nghienai: 0,
+  });
+  assert.equal(updated.values?.supplierSchedulers?.nghienai?.status, 'DISABLED');
+  assert.equal(updated.values?.supplierSchedulers?.nghienai?.lastRunStatus, 'SUCCEEDED');
+  assert.equal(updated.values?.supplierSchedulers?.canboso?.intervalSeconds, 300);
+});
