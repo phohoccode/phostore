@@ -1,25 +1,25 @@
 import type { Pool, PoolClient } from 'pg';
-import { SupplierHttpError, SupplierError, type CatalogSource } from '@sumistore/sumistore';
+import { SupplierHttpError, type CatalogSource } from '@sumistore/sumistore';
 
 export { CatalogError } from './sync-types.js';
 export type { SyncInput, SyncPolicy, CatalogTransaction } from './sync-types.js';
-import {
-  CatalogError,
-  isCatalogSyncAlreadyRunningError,
-  type SyncInput,
-  type SyncPolicy,
-  type CatalogTransaction,
-} from './sync-types.js';
+import { CatalogError, type SyncInput, type SyncPolicy } from './sync-types.js';
 import { CatalogSupplierAdapter } from './supplier-adapter.js';
 import { CatalogSyncPersistence } from './sync-persistence.js';
 import { createSyncTransaction, updateSyncProgress } from './sync-orchestrator.js';
+import {
+  CATALOG_SYNC_LOCK_ID,
+  acquireCatalogSyncSessionLock,
+  assertNoQueuedCatalogWorkerJob,
+  catalogLog,
+  classifySyncErrorCode,
+  failOrphanedCatalogRuns,
+  insertCatalogSyncRun,
+  markSyncRunFailed,
+  readSyncRunStatus,
+  releaseSyncClient,
+} from './sync-run-lock.js';
 
-const lockId = 73100002;
-type CatalogLogFields = Record<string, string | number | boolean | null | undefined>;
-function catalogLog(event: string, fields: CatalogLogFields): void {
-  // Structured, bounded operational telemetry. Never include supplier payloads or credentials.
-  console.info(JSON.stringify({ service: 'catalog-sync', event, ...fields }));
-}
 export class CatalogSync {
   private readonly active = new Set<Promise<void>>();
   private readonly abort = new AbortController();
@@ -27,6 +27,7 @@ export class CatalogSync {
   private readonly releasedClients = new WeakSet<PoolClient>();
   private readonly supplier: CatalogSupplierAdapter;
   private readonly persistence: CatalogSyncPersistence;
+
   constructor(
     private readonly pool: Pool,
     source: CatalogSource,
@@ -49,6 +50,7 @@ export class CatalogSync {
     )
       throw new Error('Invalid catalog policy');
   }
+
   async start(input: SyncInput, actor: string): Promise<string> {
     if (
       input.kind === 'FULL' &&
@@ -59,54 +61,26 @@ export class CatalogSync {
       throw new CatalogError('PRODUCT_ID_REQUIRED', 400);
     if (this.abort.signal.aborted) throw new CatalogError('SYNC_SHUTTING_DOWN', 503);
     if (this.durable) return this.enqueue(input, actor);
+
     const client = await this.pool.connect();
     let locked = false;
     try {
-      locked = (
-        await client.query('SELECT pg_try_advisory_lock($1,hashtext(current_schema())) AS locked', [
-          lockId,
-        ])
-      ).rows[0].locked as boolean;
-      if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
-      if (
-        (
-          await client.query(
-            "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
-          )
-        ).rowCount
-      )
-        throw new CatalogError('SYNC_ALREADY_RUNNING');
-      await client.query(
-        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
+      locked = await acquireCatalogSyncSessionLock(client);
+      await assertNoQueuedCatalogWorkerJob(client);
+      await failOrphanedCatalogRuns(client);
+      const id = await insertCatalogSyncRun(client, input, actor);
+      const task = this.execute(client, id, input).finally(() =>
+        releaseSyncClient(client, true, this.discardClients, this.releasedClients, id),
       );
-      let row;
-      try {
-        row = (
-          await client.query(
-            'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
-            [input.kind, actor, input.trigger ?? 'manual'],
-          )
-        ).rows[0];
-      } catch (error) {
-        if (isCatalogSyncAlreadyRunningError(error)) throw new CatalogError('SYNC_ALREADY_RUNNING');
-        throw error;
-      }
-      const id = row.id as string;
-      await client.query(
-        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind',$3::text))",
-        [id, actor, input.kind],
-      );
-      const task = this.execute(client, id, input).finally(async () => {
-        await this.releaseClient(client, true, id);
-      });
       this.active.add(task);
       void task.finally(() => this.active.delete(task)).catch(() => {});
       return id;
     } catch (error) {
-      await this.releaseClient(client, locked);
+      await releaseSyncClient(client, locked, this.discardClients, this.releasedClients);
       throw error;
     }
   }
+
   private async enqueue(input: SyncInput, actor: string): Promise<string> {
     const client = await this.pool.connect();
     try {
@@ -114,42 +88,18 @@ export class CatalogSync {
       const locked = (
         await client.query(
           'SELECT pg_try_advisory_xact_lock($1,hashtext(current_schema())) AS locked',
-          [lockId],
+          [CATALOG_SYNC_LOCK_ID],
         )
       ).rows[0].locked;
-      if (
-        !locked ||
-        (
-          await client.query(
-            "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
-          )
-        ).rowCount
-      )
-        throw new CatalogError('SYNC_ALREADY_RUNNING');
+      if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
+      await assertNoQueuedCatalogWorkerJob(client);
       // The advisory lock proves no direct executor is alive. Preserve durable
       // jobs above, and recover only an orphan left by the former API process.
-      await client.query(
-        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
-      );
-      let id: string;
-      try {
-        id = (
-          await client.query(
-            'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
-            [input.kind, actor, input.trigger ?? 'manual'],
-          )
-        ).rows[0].id as string;
-      } catch (error) {
-        if (isCatalogSyncAlreadyRunningError(error)) throw new CatalogError('SYNC_ALREADY_RUNNING');
-        throw error;
-      }
+      await failOrphanedCatalogRuns(client);
+      const id = await insertCatalogSyncRun(client, input, actor);
       await client.query(
         "INSERT INTO worker_jobs(kind,dedupe_key,payload) VALUES('CATALOG_SYNC',$1,$2::jsonb)",
         [`catalog:${id}`, JSON.stringify({ runId: id, input })],
-      );
-      await client.query(
-        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind',$3::text))",
-        [id, actor, input.kind],
       );
       await client.query('COMMIT');
       return id;
@@ -160,31 +110,29 @@ export class CatalogSync {
       });
       throw error;
     } finally {
-      await this.releaseClient(client, false);
+      await releaseSyncClient(client, false, this.discardClients, this.releasedClients);
     }
   }
+
   /** Worker executes an already persisted job. A committed snapshot is never replayed. */
   async executeQueued(id: string, input: SyncInput): Promise<void> {
     const client = await this.pool.connect();
     let locked = false;
     try {
-      locked = (
-        await client.query('SELECT pg_try_advisory_lock($1,hashtext(current_schema())) AS locked', [
-          lockId,
-        ])
-      ).rows[0].locked as boolean;
-      if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
+      locked = await acquireCatalogSyncSessionLock(client);
       const row = (await client.query('SELECT status FROM catalog_sync_runs WHERE id=$1', [id]))
         .rows[0];
       if (!row) throw new CatalogError('SYNC_RUN_NOT_FOUND', 404);
       if (row.status === 'RUNNING') await this.execute(client, id, input);
     } finally {
-      await this.releaseClient(client, locked, id);
+      await releaseSyncClient(client, locked, this.discardClients, this.releasedClients, id);
     }
   }
+
   async drain(): Promise<void> {
     await Promise.all([...this.active]);
   }
+
   /** Manual wallet check: reuse BALANCE persistence without depending on a worker. */
   async refreshBalance(actor: string): Promise<void> {
     const task = this.refreshBalanceNow(actor);
@@ -195,25 +143,14 @@ export class CatalogSync {
       this.active.delete(task);
     }
   }
+
   private async refreshBalanceNow(actor: string): Promise<void> {
     if (this.abort.signal.aborted) throw new CatalogError('SYNC_SHUTTING_DOWN', 503);
     const client = await this.pool.connect();
     let locked = false;
     try {
-      locked = (
-        await client.query('SELECT pg_try_advisory_lock($1,hashtext(current_schema())) AS locked', [
-          lockId,
-        ])
-      ).rows[0].locked as boolean;
-      if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
-      if (
-        (
-          await client.query(
-            "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
-          )
-        ).rowCount
-      )
-        throw new CatalogError('SYNC_ALREADY_RUNNING');
+      locked = await acquireCatalogSyncSessionLock(client);
+      await assertNoQueuedCatalogWorkerJob(client);
       // Shared DB cooldown also covers another API process and failed requests.
       const cooldown = (
         await client.query(
@@ -229,25 +166,8 @@ export class CatalogSync {
           Math.max(1, Math.ceil(Number(cooldown.remaining))),
         );
       // Holding the same lock as the worker proves any unqueued RUNNING row is orphaned.
-      await client.query(
-        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
-      );
-      let id: string;
-      try {
-        id = (
-          await client.query(
-            "INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source,supplier_id) VALUES('BALANCE',$1,'manual','sumistore') RETURNING id",
-            [actor],
-          )
-        ).rows[0].id as string;
-      } catch (error) {
-        if (isCatalogSyncAlreadyRunningError(error)) throw new CatalogError('SYNC_ALREADY_RUNNING');
-        throw error;
-      }
-      await client.query(
-        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind','BALANCE'))",
-        [id, actor],
-      );
+      await failOrphanedCatalogRuns(client);
+      const id = await insertCatalogSyncRun(client, { kind: 'BALANCE', trigger: 'manual' }, actor, 'sumistore');
       await this.execute(client, id, { kind: 'BALANCE' }, Math.min(this.policy.timeoutMs, 20000));
       const run = (
         await client.query('SELECT status,error_code FROM catalog_sync_runs WHERE id=$1', [id])
@@ -260,13 +180,15 @@ export class CatalogSync {
             : 502,
         );
     } finally {
-      await this.releaseClient(client, locked);
+      await releaseSyncClient(client, locked, this.discardClients, this.releasedClients);
     }
   }
+
   async close(): Promise<void> {
     this.abort.abort();
     await this.drain();
   }
+
   private async execute(
     client: PoolClient,
     id: string,
@@ -334,8 +256,7 @@ export class CatalogSync {
             });
           },
         );
-        const products = snapshot.products;
-        const categories = snapshot.categories;
+        const { products, categories } = snapshot;
         catalogLog('phase.end', {
           runId: id,
           kind: input.kind,
@@ -397,7 +318,7 @@ export class CatalogSync {
       }
       // COMMIT can be acknowledged ambiguously if the pooler connection drops.
       // Read the durable row before writing FAILED so a committed snapshot is never replayed.
-      const observedStatus = commitAttempted ? await this.readRunStatus(id) : null;
+      const observedStatus = commitAttempted ? await readSyncRunStatus(this.pool, id) : null;
       if (observedStatus === 'SUCCEEDED') {
         catalogLog('commit.uncertain', {
           runId: id,
@@ -406,20 +327,7 @@ export class CatalogSync {
         });
         return;
       }
-      const code =
-        error instanceof SupplierHttpError || error instanceof SupplierError
-          ? `SUPPLIER_${(error instanceof SupplierError ? (error.legacyCode ?? error.code) : error.code).toUpperCase()}`
-          : error instanceof CatalogError
-            ? error.code
-            : (error as { code?: unknown }).code === '57014'
-              ? 'DB_STATEMENT_TIMEOUT'
-              : (error as { code?: unknown }).code === '55P03'
-                ? 'DB_LOCK_TIMEOUT'
-                : signal.aborted
-                  ? this.abort.signal.aborted
-                    ? 'SYNC_ABORTED'
-                    : 'SYNC_TIMEOUT'
-                  : 'SYNC_INTERNAL_ERROR';
+      const code = classifySyncErrorCode(error, signal, this.abort.signal.aborted);
       catalogLog('sync.failed', {
         runId: id,
         kind: input.kind,
@@ -427,55 +335,7 @@ export class CatalogSync {
         abortReason: signal.aborted ? abortReason() : undefined,
         durationMs: Date.now() - startedAt,
       });
-      await this.markRunFailed(client, id, code);
-    }
-  }
-  private async releaseClient(client: PoolClient, locked: boolean, runId?: string): Promise<void> {
-    if (this.releasedClients.has(client)) return;
-    if (locked && !this.discardClients.has(client)) {
-      try {
-        const unlocked = await client.query(
-          'SELECT pg_advisory_unlock($1,hashtext(current_schema())) AS unlocked',
-          [lockId],
-        );
-        if (unlocked.rows[0]?.unlocked !== true) throw new Error('LOCK_NOT_HELD');
-      } catch {
-        this.discardClients.add(client);
-        catalogLog('cleanup.failed', {
-          runId,
-          phase: 'advisory.unlock',
-          errorCode: 'UNLOCK_FAILED',
-        });
-      }
-    }
-    // A failed rollback/unlock must never return a possibly locked session to the pool.
-    client.release(this.discardClients.has(client));
-  }
-  private async markRunFailed(client: PoolClient, id: string, code: string): Promise<void> {
-    const sql =
-      "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1 AND status='RUNNING'";
-    try {
-      if (this.discardClients.has(client)) throw new Error('CLIENT_UNUSABLE');
-      await client.query(sql, [id, code]);
-    } catch {
-      try {
-        await this.pool.query(sql, [id, code]);
-        catalogLog('sync.status_recovered', { runId: id, errorCode: code });
-      } catch {
-        catalogLog('sync.status_failed', { runId: id, errorCode: code });
-      }
-    }
-  }
-  private async readRunStatus(id: string): Promise<string | null> {
-    try {
-      const result = await this.pool.query<{ status: string }>(
-        'SELECT status FROM catalog_sync_runs WHERE id=$1',
-        [id],
-      );
-      return result.rows[0]?.status ?? null;
-    } catch {
-      catalogLog('sync.status_unavailable', { runId: id, errorCode: 'DB_UNAVAILABLE' });
-      return null;
+      await markSyncRunFailed(this.pool, client, this.discardClients, id, code);
     }
   }
 }

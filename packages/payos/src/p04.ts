@@ -2,219 +2,32 @@ import { PayOS } from '@payos/node';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { measurePerformancePhase } from '@sumistore/config';
+import {
+  PLATFORM_POLICY,
+  PayosCreateError,
+  PayosProviderError,
+  PayosWebhookVerificationError,
+  classifyPayosError,
+  malformedResponseDiagnostics,
+  payosDescriptionMatches,
+  payosMerchantFingerprint,
+} from './payos-diagnostics.js';
 
-export const PLATFORM_POLICY = 'PLATFORM_COMPLIANCE_BLOCKED' as const;
-export const PAYOS_SDK_VERSION = '2.0.5' as const;
-/** Stable across API/checksum key rotation; identifies the configured payOS channel. */
-export const payosMerchantFingerprint = (baseURL: string, clientId: string) =>
-  createHash('sha256')
-    .update(`payos-channel:v1:${new URL(baseURL).origin}:${clientId}`)
-    .digest('hex');
-// Banks can prepend a routing reference (e.g. "CS31LXTMV75 ") to the
-// merchant's description. Only accept a separate prefix and the exact order text.
-export function payosDescriptionMatches(actual: string, requested: string) {
-  if (actual === requested) return true;
-  const suffix = ` ${requested}`;
-  return actual.endsWith(suffix) && /^[A-Za-z0-9]{1,32}$/.test(actual.slice(0, -suffix.length));
-}
-export type PayosFailureCategory =
-  | 'PROVIDER_BUSINESS_REJECTED'
-  | 'PROVIDER_HTTP_ERROR'
-  | 'PROVIDER_NETWORK_ERROR'
-  | 'PROVIDER_TIMEOUT'
-  | 'PROVIDER_TLS_ERROR'
-  | 'PROVIDER_MALFORMED_RESPONSE'
-  | 'PROVIDER_SDK_ERROR'
-  | 'PROVIDER_CONFIG_ERROR'
-  | 'PROVIDER_OUTCOME_UNKNOWN';
-export type PayosOperation =
-  'create_payment_link' | 'lookup_payment_link' | 'cancel_payment_link' | 'verify_webhook';
-export type PayosDiagnostics = {
-  failureCategory: PayosFailureCategory;
-  providerCode: string | null;
-  providerDescSafe: string | null;
-  httpStatus: number | null;
-  networkCauseCode: string | null;
-  phase: 'validation' | 'request' | 'response';
-  outcome: 'rejected' | 'failed' | 'unknown';
-  reconciliationNeeded: boolean;
-  isOutcomeAmbiguous: boolean;
-  sdkErrorName: string | null;
-};
+export {
+  PAYOS_SDK_VERSION,
+  PLATFORM_POLICY,
+  PayosCreateError,
+  PayosProviderError,
+  PayosWebhookVerificationError,
+  classifyPayosError,
+  payosDescriptionMatches,
+  payosMerchantFingerprint,
+  safeProviderDescription,
+  type PayosDiagnostics,
+  type PayosFailureCategory,
+  type PayosOperation,
+} from './payos-diagnostics.js';
 
-/** Public-safe provider text. It intentionally drops URLs, credentials and PII. */
-export function safeProviderDescription(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const cleaned = value
-    .split('')
-    .map((character) =>
-      character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127 ? ' ' : character,
-    )
-    .join('')
-    .replace(/https?:\/\/\S+/gi, '[redacted-url]')
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, '[redacted-token]')
-    .replace(
-      /\b(?:api[-_]?key|client[-_]?id|checksum[-_]?key|authorization|cookie|token|secret|password)\s*[:=]\s*\S+/gi,
-      '[redacted-secret]',
-    )
-    .replace(/\b(?:www\.)?[a-z0-9-]+\.(?:com|vn|net|org)(?:\/\S*)?/gi, '[redacted-url]')
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
-    .replace(/\b\d{7,}\b/g, '[redacted-number]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 240);
-  return cleaned || null;
-}
-const safeProviderCode = (value: unknown): string | null =>
-  typeof value === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(value) ? value : null;
-const safeHttpStatus = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599
-    ? value
-    : null;
-const readErrorField = (error: unknown, field: string): unknown =>
-  error && typeof error === 'object' ? (error as Record<string, unknown>)[field] : undefined;
-function causeCode(error: unknown): string | null {
-  const direct = safeProviderCode(readErrorField(error, 'code'));
-  if (
-    direct &&
-    /^(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ABORT_ERR|ERR_TLS_[A-Z0-9_]+|SELF_SIGNED_CERT_IN_CHAIN)$/i.test(
-      direct,
-    )
-  )
-    return direct.toUpperCase();
-  const cause = readErrorField(error, 'cause');
-  const nested = safeProviderCode(readErrorField(cause, 'code'));
-  if (
-    nested &&
-    /^(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ABORT_ERR|ERR_TLS_[A-Z0-9_]+|SELF_SIGNED_CERT_IN_CHAIN)$/i.test(
-      nested,
-    )
-  )
-    return nested.toUpperCase();
-  const message = readErrorField(error, 'message');
-  if (typeof message === 'string') {
-    const match = message.match(
-      /\b(ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ABORT_ERR|ERR_TLS_[A-Z0-9_]+|SELF_SIGNED_CERT_IN_CHAIN)\b/i,
-    );
-    if (match?.[1]) return match[1].toUpperCase();
-  }
-  return null;
-}
-function isTlsFailure(name: string | null, code: string | null, message: string): boolean {
-  return Boolean(
-    (name && /tls|certificate|ssl/i.test(name)) ||
-    (code && /TLS|SSL|CERT|X509|UNABLE_TO_VERIFY|SELF_SIGNED|ERR_TLS/i.test(code)) ||
-    /tls|certificate|self-signed|unable to verify/i.test(message),
-  );
-}
-
-/** Extract allowlisted SDK fields without retaining the exception or its cause. */
-export function classifyPayosError(
-  error: unknown,
-  operation: PayosOperation,
-  phase: PayosDiagnostics['phase'] = 'request',
-): PayosDiagnostics {
-  const name =
-    typeof readErrorField(error, 'name') === 'string'
-      ? String(readErrorField(error, 'name'))
-      : null;
-  const status = safeHttpStatus(readErrorField(error, 'status'));
-  const providerCode = safeProviderCode(readErrorField(error, 'code'));
-  const providerDescSafe = safeProviderDescription(readErrorField(error, 'desc'));
-  const networkCauseCode = causeCode(error);
-  const codeForNetwork = networkCauseCode;
-  const message =
-    typeof readErrorField(error, 'message') === 'string'
-      ? String(readErrorField(error, 'message'))
-      : '';
-  const timeout = Boolean(
-    (name && /timeout/i.test(name)) ||
-    (codeForNetwork && /TIMEOUT|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(codeForNetwork)) ||
-    /timed out|timeout/i.test(message),
-  );
-  let failureCategory: PayosFailureCategory;
-  let outcome: PayosDiagnostics['outcome'];
-  let isOutcomeAmbiguous: boolean;
-  if (status !== null && status >= 400) {
-    failureCategory = 'PROVIDER_HTTP_ERROR';
-    isOutcomeAmbiguous = operation === 'create_payment_link';
-    outcome = isOutcomeAmbiguous ? 'unknown' : 'failed';
-  } else if (providerCode && providerCode !== '00') {
-    failureCategory = 'PROVIDER_BUSINESS_REJECTED';
-    isOutcomeAmbiguous = false;
-    outcome = 'rejected';
-  } else if (providerCode === '00') {
-    failureCategory = 'PROVIDER_MALFORMED_RESPONSE';
-    isOutcomeAmbiguous = operation === 'create_payment_link';
-    outcome = isOutcomeAmbiguous ? 'unknown' : 'failed';
-  } else if (isTlsFailure(name, codeForNetwork, message)) {
-    failureCategory = 'PROVIDER_TLS_ERROR';
-    isOutcomeAmbiguous = operation === 'create_payment_link';
-    outcome = isOutcomeAmbiguous ? 'unknown' : 'failed';
-  } else if (timeout) {
-    failureCategory = 'PROVIDER_TIMEOUT';
-    isOutcomeAmbiguous = operation === 'create_payment_link';
-    outcome = isOutcomeAmbiguous ? 'unknown' : 'failed';
-  } else if (codeForNetwork || (name && /connection|network|abort|fetch|dns|socket/i.test(name))) {
-    failureCategory = 'PROVIDER_NETWORK_ERROR';
-    isOutcomeAmbiguous = operation === 'create_payment_link';
-    outcome = isOutcomeAmbiguous ? 'unknown' : 'failed';
-  } else {
-    failureCategory = 'PROVIDER_SDK_ERROR';
-    isOutcomeAmbiguous = operation === 'create_payment_link';
-    outcome = isOutcomeAmbiguous ? 'unknown' : 'failed';
-  }
-  return {
-    failureCategory,
-    providerCode,
-    providerDescSafe,
-    httpStatus: status,
-    networkCauseCode,
-    phase,
-    outcome,
-    reconciliationNeeded: isOutcomeAmbiguous,
-    isOutcomeAmbiguous,
-    sdkErrorName: name && /^[A-Za-z0-9._-]{1,80}$/.test(name) ? name : null,
-  };
-}
-
-export class PayosCreateError extends Error {
-  readonly diagnostics: PayosDiagnostics;
-  constructor(
-    readonly stage:
-      'REQUEST_VALIDATION' | 'PROVIDER_REQUEST' | 'RESPONSE_VALIDATION' | 'RESPONSE_MISMATCH',
-    diagnostics?: Partial<PayosDiagnostics>,
-  ) {
-    super(`PAYOS_CREATE_${stage}`);
-    this.diagnostics = {
-      failureCategory:
-        diagnostics?.failureCategory ??
-        (stage === 'REQUEST_VALIDATION'
-          ? 'PROVIDER_CONFIG_ERROR'
-          : stage === 'RESPONSE_VALIDATION' || stage === 'RESPONSE_MISMATCH'
-            ? 'PROVIDER_MALFORMED_RESPONSE'
-            : 'PROVIDER_OUTCOME_UNKNOWN'),
-      providerCode: diagnostics?.providerCode ?? null,
-      providerDescSafe: diagnostics?.providerDescSafe ?? null,
-      httpStatus: diagnostics?.httpStatus ?? null,
-      networkCauseCode: diagnostics?.networkCauseCode ?? null,
-      phase: diagnostics?.phase ?? (stage === 'REQUEST_VALIDATION' ? 'validation' : 'request'),
-      outcome: diagnostics?.outcome ?? (stage === 'REQUEST_VALIDATION' ? 'failed' : 'unknown'),
-      reconciliationNeeded: diagnostics?.reconciliationNeeded ?? stage !== 'REQUEST_VALIDATION',
-      isOutcomeAmbiguous: diagnostics?.isOutcomeAmbiguous ?? stage !== 'REQUEST_VALIDATION',
-      sdkErrorName: diagnostics?.sdkErrorName ?? null,
-    };
-  }
-}
-export class PayosProviderError extends Error {
-  constructor(
-    readonly operation: PayosOperation,
-    readonly diagnostics: PayosDiagnostics,
-    publicCode?: string,
-  ) {
-    super(publicCode ?? `PAYOS_${operation.toUpperCase()}_${diagnostics.failureCategory}`);
-  }
-}
 export type PayosFact = {
   orderCode: number;
   linkId: string;
@@ -231,6 +44,16 @@ export type PayosFact = {
   /** Only set by the signature-enforcing LIVE transport. */
   signedMerchantFingerprint?: string;
 };
+
+export type CreateQrRequest = {
+  orderCode: number;
+  amount: number;
+  description: string;
+  returnUrl: string;
+  cancelUrl: string;
+  expiredAt: number;
+};
+
 export interface QrPayosPort {
   readonly mode: 'TEST' | 'LIVE';
   readonly merchantFingerprint?: string;
@@ -270,14 +93,7 @@ export class DisabledQrPayosPort implements QrPayosPort {
     return this.unavailable();
   }
 }
-export type CreateQrRequest = {
-  orderCode: number;
-  amount: number;
-  description: string;
-  returnUrl: string;
-  cancelUrl: string;
-  expiredAt: number;
-};
+
 const integer = z.number().int().safe().positive();
 const testUrl = z
   .string()
@@ -333,15 +149,7 @@ const webhookFields = new Set<string>([
   ...webhook.keyof().options,
   ...webhook.shape.data.keyof().options.map((field) => `data.${field}`),
 ]);
-/** Sanitized diagnostics only; never retain the payload or the SDK exception. */
-export class PayosWebhookVerificationError extends Error {
-  constructor(
-    readonly stage: 'PAYLOAD_VALIDATION' | 'SIGNATURE_VERIFICATION',
-    readonly invalidFields: readonly string[] = [],
-  ) {
-    super(`PAYOS_WEBHOOK_${stage}_FAILED`);
-  }
-}
+
 async function verifyWebhook(sdk: PayOS, body: unknown): Promise<PayosFact> {
   const parsed = webhook.safeParse(body);
   if (!parsed.success) {
@@ -370,6 +178,7 @@ async function verifyWebhook(sdk: PayOS, body: unknown): Promise<PayosFact> {
     data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW',
   );
 }
+
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const remoteLink = z.object({
   id: z.string().min(1).max(128),
@@ -389,6 +198,7 @@ const remoteLink = z.object({
     )
     .max(1000),
 });
+
 function fact(
   data: {
     orderCode: number;
@@ -424,6 +234,42 @@ function fact(
     ]),
   };
 }
+
+function remoteLinkFact(r: z.infer<typeof remoteLink>): PayosFact {
+  const status: PayosFact['status'] =
+    r.status === 'PAID'
+      ? r.transactions.length === 1 && r.transactions[0]!.amount === r.amountPaid
+        ? 'PAID'
+        : 'PAYMENT_REVIEW'
+      : r.status === 'CANCELLED'
+        ? r.amountPaid === 0 && r.transactions.length === 0
+          ? 'CANCELED'
+          : 'PAYMENT_REVIEW'
+        : r.status === 'EXPIRED'
+          ? r.amountPaid === 0 && r.transactions.length === 0
+            ? 'EXPIRED'
+            : 'PAYMENT_REVIEW'
+          : r.status === 'PENDING'
+            ? 'PENDING'
+            : 'PAYMENT_REVIEW';
+  return fact(
+    {
+      orderCode: r.orderCode,
+      amount: r.amountPaid,
+      linkAmount: r.amount,
+      currency: 'VND',
+      paymentLinkId: r.id,
+      reference:
+        r.transactions.length === 1
+          ? r.transactions[0]!.reference
+          : `status:${r.id}:${r.amountPaid}`,
+      ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
+      transactionCount: r.transactions.length,
+    },
+    status,
+  );
+}
+
 /** All SDK requests go to an explicitly injected test transport. No production fetch exists here. */
 export function testSdk(fetchImpl: typeof fetch, checksumKey = 'p04-test-checksum-not-a-secret') {
   return new PayOS({
@@ -437,6 +283,7 @@ export function testSdk(fetchImpl: typeof fetch, checksumKey = 'p04-test-checksu
     logLevel: 'off',
   });
 }
+
 export class SdkQrTestAdapter implements QrPayosPort {
   readonly mode = 'TEST' as const;
   constructor(
@@ -465,34 +312,7 @@ export class SdkQrTestAdapter implements QrPayosPort {
       await this.sdk.paymentRequests.get(orderCode, { maxRetries: 0, timeout: 3000 }),
     );
     if (r.orderCode !== orderCode) throw new Error('PAYOS_STATUS_INVALID');
-    const status =
-      r.status === 'PAID'
-        ? r.transactions.length === 1 && r.transactions[0]!.amount === r.amountPaid
-          ? 'PAID'
-          : 'PAYMENT_REVIEW'
-        : r.status === 'CANCELLED'
-          ? r.amountPaid===0 && r.transactions.length===0 ? 'CANCELED' : 'PAYMENT_REVIEW'
-          : r.status === 'EXPIRED'
-            ? r.amountPaid===0 && r.transactions.length===0 ? 'EXPIRED' : 'PAYMENT_REVIEW'
-            : r.status === 'PENDING'
-              ? 'PENDING'
-              : 'PAYMENT_REVIEW';
-    return fact(
-      {
-        orderCode: r.orderCode,
-        amount: r.amountPaid,
-        linkAmount: r.amount,
-        currency: 'VND',
-        paymentLinkId: r.id,
-        reference:
-          r.transactions.length === 1
-            ? r.transactions[0]!.reference
-            : `status:${r.id}:${r.amountPaid}`,
-        ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
-        transactionCount: r.transactions.length,
-      },
-      status,
-    );
+    return remoteLinkFact(r);
   }
   async cancel(orderCode: number): Promise<PayosFact> {
     integer.parse(orderCode);
@@ -633,66 +453,21 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     }
     const parsed = remoteLink.safeParse(response);
     if (!parsed.success)
-      throw new PayosProviderError('lookup_payment_link', {
-        failureCategory: 'PROVIDER_MALFORMED_RESPONSE',
-        providerCode: null,
-        providerDescSafe: null,
-        httpStatus: null,
-        networkCauseCode: null,
-        phase: 'response',
-        outcome: 'failed',
-        reconciliationNeeded: false,
-        isOutcomeAmbiguous: false,
-        sdkErrorName: null,
-      });
+      throw new PayosProviderError('lookup_payment_link', malformedResponseDiagnostics());
     const r = parsed.data;
     if (r.orderCode !== orderCode)
       throw new PayosProviderError(
         'lookup_payment_link',
-        {
-          failureCategory: 'PROVIDER_MALFORMED_RESPONSE',
-          providerCode: null,
-          providerDescSafe: null,
-          httpStatus: null,
-          networkCauseCode: null,
-          phase: 'response',
-          outcome: 'failed',
-          reconciliationNeeded: false,
-          isOutcomeAmbiguous: false,
-          sdkErrorName: null,
-        },
+        malformedResponseDiagnostics(),
         'PAYOS_STATUS_INVALID',
       );
-    const status =
-      r.status === 'PAID'
-        ? r.transactions.length === 1 && r.transactions[0]!.amount === r.amountPaid
-          ? 'PAID'
-          : 'PAYMENT_REVIEW'
-        : r.status === 'CANCELLED'
-          ? r.amountPaid === 0 && r.transactions.length === 0 ? 'CANCELED' : 'PAYMENT_REVIEW'
-          : r.status === 'EXPIRED'
-            ? r.amountPaid === 0 && r.transactions.length === 0 ? 'EXPIRED' : 'PAYMENT_REVIEW'
-            : r.status === 'PENDING'
-              ? 'PENDING'
-              : 'PAYMENT_REVIEW';
-    return { ...fact(
-      {
-        orderCode: r.orderCode,
-        amount: r.amountPaid,
-        linkAmount: r.amount,
-        currency: 'VND',
-        paymentLinkId: r.id,
-        reference:
-          r.transactions.length === 1
-            ? r.transactions[0]!.reference
-            : `status:${r.id}:${r.amountPaid}`,
-        ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
-      },
-      status,
-    ), transactionCount: r.transactions.length,
-       ...(signatureEnforcingSdks.has(this.sdk) ? { signedMerchantFingerprint: this.merchantFingerprint } : {}),
-       ...(r.description === undefined ? {} : { description: r.description }) };
-
+    return {
+      ...remoteLinkFact(r),
+      ...(signatureEnforcingSdks.has(this.sdk)
+        ? { signedMerchantFingerprint: this.merchantFingerprint }
+        : {}),
+      ...(r.description === undefined ? {} : { description: r.description }),
+    };
   }
   async cancel(orderCode: number): Promise<PayosFact> {
     integer.parse(orderCode);
@@ -714,18 +489,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     if (r.orderCode !== orderCode)
       throw new PayosProviderError(
         'cancel_payment_link',
-        {
-          failureCategory: 'PROVIDER_MALFORMED_RESPONSE',
-          providerCode: null,
-          providerDescSafe: null,
-          httpStatus: null,
-          networkCauseCode: null,
-          phase: 'response',
-          outcome: 'failed',
-          reconciliationNeeded: false,
-          isOutcomeAmbiguous: false,
-          sdkErrorName: null,
-        },
+        malformedResponseDiagnostics(),
         'PAYOS_STATUS_INVALID',
       );
     return this.get(orderCode);
@@ -779,6 +543,7 @@ export function liveSdk(input: {
   signatureEnforcingSdks.add(sdk);
   return sdk;
 }
+
 /** Explicit synthetic provider. Never selected as fallback after a live integration failure. */
 export class SyntheticQrProvider implements QrPayosPort {
   readonly mode = 'TEST' as const;
