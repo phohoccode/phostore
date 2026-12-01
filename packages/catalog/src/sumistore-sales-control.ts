@@ -5,11 +5,16 @@ import type { SupplierSalesControlAdapter } from './supplier-sales-control.js';
 
 /** SumiStore activation gates and transaction, independent from registry dispatch. */
 export class SumistoreSalesControl implements SupplierSalesControlAdapter {
+  private readonly allowZeroBalance: boolean;
+
   constructor(
     private readonly pool: Pool,
     private readonly runtimePurchaseEnabled: boolean,
     private readonly refreshBalance?: () => Promise<number>,
-  ) {}
+    options: { allowZeroBalance?: boolean } = {},
+  ) {
+    this.allowZeroBalance = options.allowZeroBalance === true;
+  }
 
   async status(): Promise<SupplierSalesControlDto> {
     const client = await this.pool.connect();
@@ -39,7 +44,8 @@ export class SumistoreSalesControl implements SupplierSalesControlAdapter {
       throw new CatalogError('SUMISTORE_PURCHASE_RUNTIME_DISABLED', 409);
     if (!this.refreshBalance) throw new CatalogError('SUMISTORE_SALES_CONTROL_UNAVAILABLE', 503);
     const balance = await this.refreshBalance();
-    if (!Number.isSafeInteger(balance) || balance <= 0)
+    const minBalance = this.allowZeroBalance ? 0 : 1;
+    if (!Number.isSafeInteger(balance) || balance < minBalance)
       throw new CatalogError('SUMISTORE_BALANCE_NOT_READY', 409);
 
     const client = await this.pool.connect();

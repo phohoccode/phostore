@@ -117,8 +117,13 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
     }
     throw new VuaviaError('PAGINATION_INVALID');
   }
-  async getBalance(): Promise<number> {
-    throw new VuaviaError('INVALID_SCHEMA');
+  async getBalance(signal?: AbortSignal): Promise<number> {
+    const balance = await this.getWallet(signal);
+    if (balance.money.currency !== 'VND' || balance.money.amount.includes('.'))
+      throw new VuaviaError('INVALID_SCHEMA');
+    const value = Number(balance.money.amount);
+    if (!Number.isSafeInteger(value) || value < 0) throw new VuaviaError('INVALID_SCHEMA');
+    return value;
   }
   async getWallet(signal?: AbortSignal) {
     const data = await this.client.getWalletBalance(signal);

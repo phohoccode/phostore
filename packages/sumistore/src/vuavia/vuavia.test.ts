@@ -331,6 +331,19 @@ describe('Vuavia non-idempotent purchase adapter', () => {
     });
     expect(JSON.stringify(result)).not.toContain(apiKey);
   });
+  it('derives VND integer balance from getWallet and fails closed on fractional balances', async () => {
+    const okAdapter = createVuaviaSupplierAdapter({
+      apiKey,
+      fetchImpl: vi.fn().mockResolvedValue(ok({ balance: 45000 })),
+    });
+    expect(await okAdapter.getBalance()).toBe(45000);
+
+    const fractionalAdapter = createVuaviaSupplierAdapter({
+      apiKey,
+      fetchImpl: vi.fn().mockResolvedValue(ok({ balance: 1.25 })),
+    });
+    await expect(fractionalAdapter.getBalance()).rejects.toMatchObject({ code: 'INVALID_SCHEMA' });
+  });
   it('escrows an explicit reference from an invalid envelope without retrying or fulfilling', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response(

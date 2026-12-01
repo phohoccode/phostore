@@ -145,15 +145,20 @@ export function createCatalogRuntime(
     balanceSources,
     env.SUPPLIER_LOW_BALANCE_THRESHOLD_VND,
   );
+  const salesOptions = {
+    allowZeroBalance: env.SUPPLIER_BALANCE_PREFLIGHT_ENABLED === true,
+  };
   const canbosoSales = new CanbosoSalesControl(
     pool,
     canbosoRead,
     env.CANBOSO_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+    salesOptions,
   );
   const nghienaiSales = new NghienaiSalesControl(
     pool,
     nghienaiRead,
     env.NGHIENAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+    salesOptions,
   );
   const supplierSales = new SupplierSalesControl([
     [
@@ -162,6 +167,7 @@ export function createCatalogRuntime(
         pool,
         env.PURCHASE_RUNTIME_MODE === 'live',
         supplierClient ? () => supplierRegistry.catalog('sumistore').balance() : undefined,
+        salesOptions,
       ),
     ],
     ['canboso', canbosoSales],
@@ -171,6 +177,7 @@ export function createCatalogRuntime(
         pool,
         vuaviaRead,
         env.PURCHASE_RUNTIME_MODE === 'live' && env.PAYMENT_RUNTIME_MODE === 'live',
+        salesOptions,
       ),
     ],
     ['nghienai', nghienaiSales],

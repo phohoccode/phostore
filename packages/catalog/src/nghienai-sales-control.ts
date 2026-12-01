@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { SupplierSalesControlDto } from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
+import { SupplierReadError } from './canboso-read.js';
 import { NghienaiReadService } from './nghienai-read.js';
 import type { SupplierSalesControlAdapter } from './supplier-sales-control.js';
 
@@ -15,12 +16,16 @@ const eligible = `o.last_synced_at >= now()-interval '60 seconds'
 /** Operator sales switch for NghienAI (VND + Idempotency-Key verified API). */
 export class NghienaiSalesControl implements SupplierSalesControlAdapter {
   readonly requiresOwnerApproval = false;
+  private readonly allowZeroBalance: boolean;
 
   constructor(
     private readonly pool: Pool,
     private readonly read: NghienaiReadService,
     private readonly runtimePurchaseEnabled: boolean,
-  ) {}
+    options: { allowZeroBalance?: boolean } = {},
+  ) {
+    this.allowZeroBalance = options.allowZeroBalance === true;
+  }
 
   async status(): Promise<SupplierSalesControlDto> {
     const c = await this.pool.connect();
@@ -51,14 +56,35 @@ export class NghienaiSalesControl implements SupplierSalesControlAdapter {
     }
   }
 
+  private async fresh(endpoint: 'products' | 'balance', actor: string) {
+    try {
+      return await this.read.refresh(endpoint, actor);
+    } catch (error) {
+      // The scheduler may have just refreshed: reuse only its successful, fresh snapshot.
+      if (
+        !(error instanceof SupplierReadError) ||
+        !['NGHIENAI_REFRESH_COOLDOWN', 'NGHIENAI_REFRESH_IN_PROGRESS'].includes(error.code)
+      )
+        throw error;
+      const snapshot = await this.read.snapshot(endpoint);
+      if (
+        snapshot.is_stale ||
+        !snapshot.fetched_at ||
+        new Date(snapshot.fetched_at).getTime() > Date.now() + 5000
+      )
+        throw error;
+      return snapshot;
+    }
+  }
+
   async enable(actor: string): Promise<SupplierSalesControlDto> {
     if (!this.runtimePurchaseEnabled)
       throw new CatalogError('NGHIENAI_PURCHASE_RUNTIME_DISABLED', 409);
     if (!this.read.isConfigured) throw new CatalogError('NGHIENAI_NOT_CONFIGURED', 503);
 
     const [balance] = await Promise.all([
-      this.read.refresh('balance', actor),
-      this.read.refresh('products', actor),
+      this.fresh('balance', actor),
+      this.fresh('products', actor),
     ]);
     const wallet = balance.data;
     if (
@@ -66,7 +92,7 @@ export class NghienaiSalesControl implements SupplierSalesControlAdapter {
       !('money' in wallet) ||
       wallet.money.currency !== 'VND' ||
       !/^\d+$/.test(wallet.money.amount) ||
-      BigInt(wallet.money.amount) <= 0n
+      (!this.allowZeroBalance && BigInt(wallet.money.amount) <= 0n)
     )
       throw new CatalogError('NGHIENAI_BALANCE_NOT_READY', 409);
 

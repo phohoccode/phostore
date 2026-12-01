@@ -16,19 +16,30 @@ const eligible = `o.last_synced_at >= now()-interval '60 seconds'
   AND o.price_amount<=9007199254740991 AND o.price_currency IN ('VND','UNVERIFIED')
   AND o.stock_status='IN_STOCK' AND COALESCE(o.stock_count,0)>0
   AND o.store_product_id IS NOT NULL AND o.metadata->>'deliveryType' IN ('AUTO','MANUAL')`;
-const walletSchema = z.object({
+const positiveWalletSchema = z.object({
   money: z.object({ currency: z.literal('VND'), amount: z.string().regex(/^[1-9][0-9]*$/) }),
+});
+const nonNegativeWalletSchema = z.object({
+  money: z.object({ currency: z.literal('VND'), amount: z.string().regex(/^(?:0|[1-9][0-9]*)$/) }),
 });
 
 /** Same operator switch as existing sources; never performs POST /orders. */
 export class VuaviaSalesControl {
   readonly requiresOwnerApproval = true;
+  private readonly allowZeroBalance: boolean;
 
   constructor(
     private readonly pool: Pool,
     private readonly read: VuaviaReadService,
     private readonly runtimePurchaseEnabled: boolean,
-  ) {}
+    options: { allowZeroBalance?: boolean } = {},
+  ) {
+    this.allowZeroBalance = options.allowZeroBalance === true;
+  }
+
+  private get walletValidator() {
+    return this.allowZeroBalance ? nonNegativeWalletSchema : positiveWalletSchema;
+  }
 
   async status(): Promise<SupplierSalesControlDto> {
     const c = await this.pool.connect();
@@ -106,7 +117,7 @@ export class VuaviaSalesControl {
       throw new CatalogError('VUAVIA_APPROVAL_REQUIRED', 409);
     await this.fresh('products');
     const balance = await this.fresh('balance');
-    const wallet = walletSchema.safeParse(balance.data);
+    const wallet = this.walletValidator.safeParse(balance.data);
     if (!wallet.success || BigInt(wallet.data.money.amount) > BigInt(Number.MAX_SAFE_INTEGER))
       throw new CatalogError('VUAVIA_BALANCE_NOT_READY', 409);
     const c = await this.pool.connect();
@@ -138,7 +149,7 @@ export class VuaviaSalesControl {
       if (snapshots.length !== 2) throw new CatalogError('VUAVIA_SNAPSHOT_NOT_READY', 409);
       const balanceData = snapshots.find((row) => row.endpoint === 'balance')?.data;
       // Legacy snapshots predate the owner's VND confirmation.
-      const lockedWallet = walletSchema.safeParse(
+      const lockedWallet = this.walletValidator.safeParse(
         balanceData?.money?.currency === 'UNVERIFIED'
           ? { ...balanceData, money: { ...balanceData.money, currency: 'VND' } }
           : balanceData,

@@ -45,7 +45,7 @@ beforeEach(async () => {
   failProducts = false;
   noProducts = false;
 });
-function runtime(enabled = true, configured = true) {
+function runtime(enabled = true, configured = true, allowZeroBalance = false) {
   const read = new VuaviaReadService(
     db.pool,
     createVuaviaSupplierAdapter({
@@ -91,7 +91,7 @@ function runtime(enabled = true, configured = true) {
         false,
       ),
     ],
-    ['vuavia', new VuaviaSalesControl(db.pool, read, enabled)],
+    ['vuavia', new VuaviaSalesControl(db.pool, read, enabled, { allowZeroBalance })],
   ]);
   const app = createApi({
     logger: pino({ level: 'silent' }),
@@ -306,6 +306,46 @@ test('empty or fractional wallet and failed source sync cannot approve or enable
     } finally {
       await app.close();
     }
+  }
+});
+
+test('zero VND wallet is allowed for Vuavia enable when allowZeroBalance is true while fractional fails', async () => {
+  await db.pool.query("DELETE FROM supplier_read_state WHERE supplier_id='vuavia'");
+  wallet = 0;
+  const { app: allowZeroApp } = runtime(true, true, true);
+  try {
+    const ok = await allowZeroApp.inject({
+      method: 'POST',
+      url,
+      headers: owner,
+      payload: { action: 'enable', approval },
+    });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(ok.json().data.enabled, true);
+  } finally {
+    await allowZeroApp.close();
+  }
+
+  await db.pool.query("DELETE FROM supplier_read_state WHERE supplier_id='vuavia'");
+  wallet = 0.5;
+  const { app: rejectFracApp } = runtime(true, true, true);
+  try {
+    await rejectFracApp.inject({
+      method: 'POST',
+      url,
+      headers: owner,
+      payload: { action: 'disable' },
+    });
+    const bad = await rejectFracApp.inject({
+      method: 'POST',
+      url,
+      headers: owner,
+      payload: { action: 'enable', approval },
+    });
+    assert.equal(bad.statusCode, 409, bad.body);
+    assert.equal(bad.json().error.code, 'VUAVIA_BALANCE_NOT_READY');
+  } finally {
+    await rejectFracApp.close();
   }
 });
 

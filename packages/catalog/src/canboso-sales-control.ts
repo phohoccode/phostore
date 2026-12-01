@@ -14,11 +14,16 @@ type OfferCounts = {
  * safety gates; this service owns the database activation transaction.
  */
 export class CanbosoSalesControl {
+  private readonly allowZeroBalance: boolean;
+
   constructor(
     private readonly pool: Pool,
     private readonly read: CanbosoReadService,
     private readonly runtimePurchaseEnabled: boolean,
-  ) {}
+    options: { allowZeroBalance?: boolean } = {},
+  ) {
+    this.allowZeroBalance = options.allowZeroBalance === true;
+  }
 
   async status(): Promise<CanbosoSalesControlDto> {
     const client = await this.pool.connect();
@@ -59,7 +64,7 @@ export class CanbosoSalesControl {
       !('money' in wallet) ||
       wallet.money.currency !== 'VND' ||
       !/^\d+$/.test(wallet.money.amount) ||
-      BigInt(wallet.money.amount) <= 0n
+      (!this.allowZeroBalance && BigInt(wallet.money.amount) <= 0n)
     )
       throw new CatalogError('CANBOSO_BALANCE_NOT_READY', 409);
 

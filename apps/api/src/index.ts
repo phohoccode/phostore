@@ -55,6 +55,7 @@ const runtimeInput: NodeJS.ProcessEnv = {
     startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED ? 'true' : 'false',
   NGHIENAI_PURCHASE_ENABLED:
     startupSettings.purchaseEnabled && env.NGHIENAI_PURCHASE_ENABLED ? 'true' : 'false',
+  SUPPLIER_BALANCE_PREFLIGHT_ENABLED: env.SUPPLIER_BALANCE_PREFLIGHT_ENABLED ? 'true' : 'false',
 };
 // Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
 const catalog = env.DATABASE_URL
