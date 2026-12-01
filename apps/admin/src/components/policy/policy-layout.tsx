@@ -7,6 +7,7 @@ import {
   FileText,
   Shield,
   CreditCard,
+  Tag,
   Truck,
   RotateCcw,
   ShieldCheck,
@@ -15,12 +16,15 @@ import {
   BookOpen,
   ChevronRight,
   ExternalLink,
+  Mail,
+  Phone,
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import { StatusBadge } from '@/components/Badge';
+import { getSiteLegalConfig } from '@/config/site-legal';
 
 export interface PolicyTocItem {
   id: string;
@@ -51,6 +55,11 @@ const POLICY_NAV_LINKS = [
     href: '/policies/payment',
     label: 'Chính sách thanh toán',
     icon: CreditCard,
+  },
+  {
+    href: '/policies/pricing',
+    label: 'Chính sách giá',
+    icon: Tag,
   },
   {
     href: '/policies/delivery',
@@ -92,6 +101,7 @@ export function PolicyLayout({
   children,
 }: PolicyLayoutProps) {
   const pathname = usePathname();
+  const legal = getSiteLegalConfig();
 
   return (
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans bg-surface-bg">
@@ -149,9 +159,8 @@ export function PolicyLayout({
             <p className="text-slate-500">
               Văn bản này quy định quy chế vận hành, giao dịch và quyền lợi của người tiêu dùng khi
               mua sắm sản phẩm số tại PhoStore. Các quy định được xây dựng trên cơ sở thực tế vận
-              hành hệ thống (thanh toán VietQR qua cổng payOS, giao hàng số trực tuyến) và đang được
-              rà soát để chuẩn bị hồ sơ thông báo website TMĐT bán hàng với Bộ Công Thương theo quy
-              định của pháp luật Việt Nam.
+              hành hệ thống (thanh toán VietQR qua cổng payOS hoặc Số dư ví nội bộ, giao hàng số
+              trực tuyến) phù hợp với quy định pháp luật Việt Nam về thương mại điện tử.
             </p>
           </div>
 
@@ -257,6 +266,32 @@ export function PolicyLayout({
                   Nếu bạn có bất kỳ câu hỏi nào về chính sách, điều khoản hoặc quy trình giao dịch,
                   hãy liên hệ với chúng tôi:
                 </p>
+                {(legal.businessInfo.contactEmail || legal.businessInfo.contactPhone) && (
+                  <div className="space-y-1.5 text-xs text-slate-600 pt-0.5">
+                    {legal.businessInfo.contactPhone && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <a
+                          href={`tel:${legal.businessInfo.contactPhone}`}
+                          className="font-medium hover:text-brand-700 hover:underline"
+                        >
+                          {legal.businessInfo.contactPhone}
+                        </a>
+                      </div>
+                    )}
+                    {legal.businessInfo.contactEmail && (
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <a
+                          href={`mailto:${legal.businessInfo.contactEmail}`}
+                          className="font-medium hover:text-brand-700 hover:underline break-all"
+                        >
+                          {legal.businessInfo.contactEmail}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div>
                   <SupportContactLinks className="w-full" />
                 </div>

@@ -91,10 +91,11 @@ export function getSupportSocialLinks(overrides?: {
 export function getSiteLegalConfig(): SiteLegalConfig {
   const isBctVerifiedEnv = process.env.NEXT_PUBLIC_BCT_VERIFIED === 'true';
   const bctUrlEnv = cleanEnvString(process.env.NEXT_PUBLIC_BCT_URL);
+  const brandNameEnv = cleanEnvString(process.env.NEXT_PUBLIC_STORE_DISPLAY_NAME);
   const socialLinks = getSupportSocialLinks();
 
   return {
-    brandName: 'PhoStore',
+    brandName: brandNameEnv ?? 'PhoStore',
     tagline: 'Digital Goods & Developer Tools',
     shortDescription:
       'Nền tảng phân phối tài nguyên bản quyền số, công cụ lập trình và tài khoản dịch vụ chính hãng dành riêng cho Developer và cộng đồng công nghệ.',
@@ -108,7 +109,8 @@ export function getSiteLegalConfig(): SiteLegalConfig {
       contactAddress: cleanEnvString(process.env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS),
       contactEmail: cleanEnvString(process.env.NEXT_PUBLIC_SITE_CONTACT_EMAIL),
       contactPhone: cleanEnvString(process.env.NEXT_PUBLIC_SITE_CONTACT_PHONE),
-      operatingHours: 'Hỗ trợ trực tuyến 24/7 (Đơn hàng & Giao sản phẩm số tự động)',
+      operatingHours:
+        'Đặt hàng & bàn giao tự động 24/7 • Hỗ trợ trực tiếp 08:00–22:00 hàng ngày',
     },
     bctVerification: {
       isRegistered: isBctVerifiedEnv,

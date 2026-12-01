@@ -12,11 +12,12 @@ export const metadata: Metadata = {
 const TOC = [
   { id: 'gioi-thieu', title: '1. Giới thiệu & Phạm vi áp dụng' },
   { id: 'tai-khoan', title: '2. Tài khoản & Bảo mật' },
-  { id: 'hang-hoa-so', title: '3. Bản quyền & Giới hạn sử dụng sản phẩm số' },
-  { id: 'giao-ket-hop-dong', title: '4. Trình tự đặt hàng & Xác nhận giao dịch' },
-  { id: 'trach-nhiem-cac-ben', title: '5. Quyền và nghĩa vụ của các bên' },
-  { id: 'mien-tru-trach-nhiem', title: '6. Giới hạn trách nhiệm pháp lý' },
-  { id: 'dieu-chinh-dieu-khoan', title: '7. Sửa đổi & Hiệu lực thi hành' },
+  { id: 'dieu-kien-han-che', title: '3. Điều kiện & Hạn chế cung cấp hàng hóa, dịch vụ' },
+  { id: 'hang-hoa-so', title: '4. Bản quyền & Giới hạn sử dụng sản phẩm số' },
+  { id: 'giao-ket-hop-dong', title: '5. Trình tự đặt hàng & Xác nhận giao dịch' },
+  { id: 'trach-nhiem-cac-ben', title: '6. Quyền và nghĩa vụ của các bên' },
+  { id: 'mien-tru-trach-nhiem', title: '7. Giới hạn trách nhiệm pháp lý' },
+  { id: 'dieu-chinh-dieu-khoan', title: '8. Sửa đổi & Hiệu lực thi hành' },
 ];
 
 export default function TermsPage() {
@@ -24,8 +25,8 @@ export default function TermsPage() {
     <PolicyLayout
       badge="Quy chế giao dịch điện tử"
       title="Điều khoản sử dụng dịch vụ"
-      description="Quy chế hoạt động và điều khoản giao kết hợp đồng mua bán sản phẩm số tại PhoStore."
-      lastUpdated="15/11/2026"
+      description="Quy chế hoạt động, điều kiện và hạn chế cung cấp hàng hóa/dịch vụ, và điều khoản giao kết hợp đồng mua bán sản phẩm số tại PhoStore."
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -71,10 +72,49 @@ export default function TermsPage() {
           </ul>
         </section>
 
-        {/* Section 3 */}
+        {/* Section 3: Conditions & Restrictions */}
+        <section id="dieu-kien-han-che" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            3. Điều kiện &amp; Hạn chế cung cấp hàng hóa, dịch vụ
+          </h2>
+          <p>
+            Để đảm bảo an toàn giao dịch và tuân thủ quy định pháp luật Việt Nam, việc cung cấp sản
+            phẩm số và dịch vụ trên PhoStore tuân theo các điều kiện và hạn chế sau:
+          </p>
+          <ul className="list-disc pl-5 space-y-2 text-slate-600">
+            <li>
+              <strong>Điều kiện đối với người mua:</strong> Khách hàng có đầy đủ năng lực hành vi dân
+              sự theo quy định pháp luật, sử dụng tài khoản đăng nhập hợp lệ (hoặc Telegram Bot đã
+              xác thực) và cung cấp chính xác thông tin đầu vào bắt buộc (ví dụ: Email hoặc Username
+              đối với các gói <em>Nâng cấp chính chủ</em>). Hệ thống không bao giờ yêu cầu mật khẩu
+              email hay mã OTP cá nhân của khách hàng.
+            </li>
+            <li>
+              <strong>Giới hạn số lượng &amp; phạm vi áp dụng:</strong> Mỗi đơn hàng bị giới hạn số
+              lượng tối đa theo tồn kho thực tế và chính sách từng gói (một số gói nâng cấp áp dụng
+              cố định 01 sản phẩm/đơn). Phạm vi khu vực/thiết bị/tài khoản áp dụng được ghi rõ tại
+              trang chi tiết từng sản phẩm.
+            </li>
+            <li>
+              <strong>Điều kiện từ chối hoặc tạm dừng cung ứng:</strong> PhoStore có quyền từ chối
+              tạo đơn hoặc tạm dừng cung ứng khi: (i) kho nguồn hết hàng hoặc không thể xác minh
+              tồn kho; (ii) giá đầu vào từ nhà cung cấp biến động bất thường vượt ngưỡng an toàn
+              trước khi đơn được xác nhận thanh toán; (iii) mã thanh toán VietQR hết hiệu lực (15
+              phút); hoặc (iv) phát hiện dấu hiệu gian lận, lạm dụng hệ thống.
+            </li>
+            <li>
+              <strong>Cam kết không cung cấp hàng hóa/dịch vụ cấm:</strong> PhoStore cam kết{' '}
+              <strong>không kinh doanh</strong> phần mềm bẻ khóa (crack), mã độc, công cụ xâm nhập
+              trái phép, tài khoản chiếm đoạt dữ liệu cá nhân hoặc bất kỳ hàng hóa/dịch vụ số nào
+              thuộc danh mục cấm theo pháp luật Việt Nam.
+            </li>
+          </ul>
+        </section>
+
+        {/* Section 4 */}
         <section id="hang-hoa-so" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Bản quyền & Giới hạn sử dụng sản phẩm số
+            4. Bản quyền & Giới hạn sử dụng sản phẩm số
           </h2>
           <p>
             Các sản phẩm được cung cấp trên PhoStore là sản phẩm vô hình (digital goods). Khách hàng
@@ -97,10 +137,10 @@ export default function TermsPage() {
           </ul>
         </section>
 
-        {/* Section 4 */}
+        {/* Section 5 */}
         <section id="giao-ket-hop-dong" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            4. Trình tự đặt hàng & Xác nhận giao dịch
+            5. Trình tự đặt hàng & Xác nhận giao dịch
           </h2>
           <p>
             Quy trình giao kết hợp đồng mua bán điện tử trên website diễn ra qua các bước chuẩn hóa:
@@ -127,10 +167,10 @@ export default function TermsPage() {
           </ol>
         </section>
 
-        {/* Section 5 */}
+        {/* Section 6 */}
         <section id="trach-nhiem-cac-ben" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            5. Quyền và nghĩa vụ của các bên
+            6. Quyền và nghĩa vụ của các bên
           </h2>
           <div className="space-y-3">
             <div>
@@ -161,10 +201,10 @@ export default function TermsPage() {
           </div>
         </section>
 
-        {/* Section 6 */}
+        {/* Section 7 */}
         <section id="mien-tru-trach-nhiem" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            6. Giới hạn trách nhiệm pháp lý
+            7. Giới hạn trách nhiệm pháp lý
           </h2>
           <p>
             PhoStore cam kết tối đa hóa sự ổn định của hệ thống. Tuy nhiên, chúng tôi được miễn trừ
@@ -183,10 +223,10 @@ export default function TermsPage() {
           </ul>
         </section>
 
-        {/* Section 7 */}
+        {/* Section 8 */}
         <section id="dieu-chinh-dieu-khoan" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            7. Sửa đổi & Hiệu lực thi hành
+            8. Sửa đổi & Hiệu lực thi hành
           </h2>
           <p>
             PhoStore có quyền điều chỉnh, bổ sung nội dung Điều khoản này khi cần thiết để phù hợp

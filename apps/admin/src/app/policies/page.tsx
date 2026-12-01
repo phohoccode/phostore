@@ -5,6 +5,7 @@ import {
   FileText,
   Shield,
   CreditCard,
+  Tag,
   Truck,
   RotateCcw,
   ShieldCheck,
@@ -45,9 +46,17 @@ const POLICIES_CATALOG = [
     href: '/policies/payment',
     title: 'Chính sách thanh toán',
     description:
-      'Hình thức chuyển khoản ngân hàng quét mã VietQR tự động 24/7 qua cổng trung gian thanh toán payOS.',
+      'Hình thức chuyển khoản VietQR tự động 24/7 qua payOS và thanh toán bằng Số dư ví trả trước nội bộ.',
     icon: CreditCard,
-    badge: 'Giao dịch VietQR',
+    badge: 'Giao dịch trực tuyến',
+  },
+  {
+    href: '/policies/pricing',
+    title: 'Chính sách giá',
+    description:
+      'Quy định niêm yết giá VND, tình trạng thuế, miễn phí giao dịch (0 ₫), nguyên tắc chốt giá và mã giảm giá.',
+    icon: Tag,
+    badge: 'Minh bạch giá bán',
   },
   {
     href: '/policies/delivery',

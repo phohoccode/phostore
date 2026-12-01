@@ -35,7 +35,7 @@ export default function PurchaseGuidePage() {
       badge="Cẩm nang khách hàng"
       title="Hướng dẫn mua hàng & nhận sản phẩm"
       description="Hướng dẫn chi tiết từng bước đặt mua tài nguyên bản quyền số, thanh toán VietQR tự động và tiếp nhận sản phẩm tại PhoStore."
-      lastUpdated="15/11/2026"
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -154,7 +154,12 @@ export default function PurchaseGuidePage() {
             6. Bước 5: Quản lý bản quyền tại Khu vực khách hàng
           </h2>
           <p>
-            Mọi đơn hàng Quý khách đã mua được lưu trữ vĩnh viễn trên hệ thống. Quý khách có thể đăng nhập bằng email hoặc Google để:
+            Đơn hàng Quý khách đã mua được lưu trữ tối thiểu <strong>03 năm</strong> kể từ ngày giao
+            dịch phát sinh theo{' '}
+            <Link href="/policies/privacy" className="text-brand-700 font-semibold hover:underline">
+              Chính sách bảo mật
+            </Link>
+            . Quý khách có thể đăng nhập bằng email hoặc Google để:
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>Truy cập trang <Link href="/account/orders" className="text-brand-700 font-semibold hover:underline">Lịch sử đơn hàng & Bản quyền</Link> để tra cứu lại thông tin kích hoạt.</li>

@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
   title: 'Chính sách bảo hành & hỗ trợ kỹ thuật | PhoStore',
@@ -22,8 +23,8 @@ export default function WarrantyPolicyPage() {
     <PolicyLayout
       badge="Cam kết chất lượng"
       title="Chính sách bảo hành & hỗ trợ kỹ thuật"
-      description="Quy định về thời hạn, điều kiện áp dụng và quy trình bảo hành kỹ thuật cho các gói sản phẩm số tại PhoStore."
-      lastUpdated="15/11/2026"
+      description="Quy định về thời hạn, điều kiện áp dụng, chấm dứt bảo hành và quy trình hỗ trợ kỹ thuật cho các gói sản phẩm số tại PhoStore."
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -103,7 +104,7 @@ export default function WarrantyPolicyPage() {
               (hoặc chụp ảnh màn hình thông báo lỗi).
             </li>
             <li>
-              Gửi tin nhắn trực tiếp đến kỹ thuật viên PhoStore qua Telegram:{' '}
+              Gửi thông tin tới bộ phận kỹ thuật PhoStore qua Email, Hotline hoặc Telegram:{' '}
               <a
                 href="https://t.me/phohoccode"
                 target="_blank"
@@ -115,9 +116,16 @@ export default function WarrantyPolicyPage() {
               .
             </li>
             <li>
-              Kỹ thuật viên sẽ kiểm tra trạng thái và tiến hành khắc phục sự cố hoặc cấp mã thay thế trong vòng từ 15 phút đến tối đa 2 giờ làm việc.
+              Kỹ thuật viên sẽ kiểm tra trạng thái và tiến hành khắc phục sự cố, cấp mã thay thế
+              hoặc chuyển sang quy trình hoàn tiền nếu không thể khắc phục trong vòng tối đa 24 giờ
+              (chi tiết xem tại{' '}
+              <Link href="/policies/refund" className="text-brand-700 font-semibold hover:underline">
+                Chính sách đổi trả &amp; hoàn tiền
+              </Link>
+              ).
             </li>
           </ol>
+          <LegalEntityCard />
         </section>
       </div>
     </PolicyLayout>

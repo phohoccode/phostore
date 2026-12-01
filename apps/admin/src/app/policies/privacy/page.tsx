@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
   title: 'Chính sách bảo mật dữ liệu cá nhân | PhoStore',
@@ -26,7 +27,7 @@ export default function PrivacyPolicyPage() {
       badge="Bảo vệ quyền riêng tư"
       title="Chính sách bảo mật dữ liệu cá nhân"
       description="Quy định về việc thu thập, xử lý và bảo vệ dữ liệu cá nhân của khách hàng trên hệ thống thương mại điện tử PhoStore theo Nghị định số 13/2023/NĐ-CP."
-      lastUpdated="15/11/2026"
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -95,7 +96,13 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>Dữ liệu giao dịch đơn hàng:</strong> Mã đơn hàng, Tên sản phẩm, Số tiền thanh
-              toán, Trạng thái bàn giao và Nhật ký đối soát thanh toán.
+              toán, Trạng thái bàn giao và Nhật ký đối soát thanh toán / Số dư ví nội bộ.
+            </li>
+            <li>
+              <strong>Cookie & Dữ liệu phiên kỹ thuật:</strong> Cookie phiên đăng nhập được mã hóa
+              (<code className="text-xs bg-slate-100 px-1 py-0.5">HttpOnly</code>) và mã bảo vệ
+              chống giả mạo yêu cầu (CSRF) nhằm duy trì trạng thái đăng nhập, giỏ hàng và bảo vệ
+              an toàn tài khoản; hệ thống không sử dụng cookie theo dõi quảng cáo của bên thứ ba.
             </li>
             <li>
               <strong>Cam kết không thu thập dữ liệu tài chính nhạy cảm:</strong> PhoStore{' '}
@@ -138,8 +145,8 @@ export default function PrivacyPolicyPage() {
               sinh mã VietQR và gửi tín hiệu xác nhận thanh toán tự động.
             </li>
             <li>
-              <strong>Hệ thống quản lý đăng nhập & bảo mật tài khoản:</strong> Lưu trữ thông tin
-              đăng nhập và mã hóa mật khẩu an toàn theo tiêu chuẩn bảo mật.
+              <strong>Hệ thống quản lý đăng nhập & bảo mật tài khoản (Supabase Auth / Google OAuth):</strong>{' '}
+              Xác thực danh tính đăng nhập và mã hóa mật khẩu theo tiêu chuẩn bảo mật.
             </li>
             <li>
               <strong>Cơ quan nhà nước có thẩm quyền:</strong> Khi có yêu cầu bằng văn bản chính thức
@@ -164,8 +171,15 @@ export default function PrivacyPolicyPage() {
               tin tài khoản tại trang <Link href="/account" className="text-brand-700 font-medium hover:underline">Khu vực tài khoản</Link>.
             </li>
             <li>
-              <strong>Quyền yêu cầu xóa dữ liệu:</strong> Yêu cầu PhoStore xóa tài khoản và dữ liệu cá
-              nhân khi không còn nhu cầu sử dụng (trừ các dữ liệu bắt buộc phải lưu trữ theo luật).
+              <strong>Quyền yêu cầu chỉnh sửa hoặc xóa dữ liệu:</strong> Khách hàng có thể tự cập
+              nhật thông tin tại{' '}
+              <Link href="/account" className="text-brand-700 font-medium hover:underline">
+                Khu vực tài khoản
+              </Link>{' '}
+              hoặc gửi yêu cầu chỉnh sửa/xóa tài khoản và dữ liệu cá nhân qua Email chính thức hoặc
+              kênh hỗ trợ ở Mục 8 (kèm email đăng ký). PhoStore tiếp nhận và phản hồi xử lý trong
+              vòng tối đa <strong>72 giờ</strong> (trừ các chứng từ giao dịch bắt buộc lưu trữ tối
+              thiểu 03 năm theo quy định kế toán và thương mại điện tử).
             </li>
             <li>
               <strong>Quyền rút lại sự đồng ý:</strong> Khách hàng có thể hủy liên kết Telegram hoặc
@@ -192,22 +206,18 @@ export default function PrivacyPolicyPage() {
         {/* Section 8 */}
         <section id="thong-tin-lien-he" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            8. Kênh tiếp nhận yêu cầu về dữ liệu
+            8. Đơn vị quản lý dữ liệu & Kênh tiếp nhận yêu cầu
           </h2>
           <p>
-            Mọi thắc mắc, yêu cầu tra cứu hoặc khiếu nại liên quan đến dữ liệu cá nhân, Quý khách vui
-            lòng liên hệ bộ phận hỗ trợ kỹ thuật qua Telegram:{' '}
-            <a
-              href="https://t.me/phohoccode"
-              target="_blank"
-              rel="noreferrer"
-              className="text-brand-700 font-bold hover:underline"
-            >
-              @phohoccode
-            </a>
-            . Chúng tôi cam kết phản hồi và xử lý yêu cầu của Quý khách theo đúng quy trình và thời
-            hạn quy định tại Nghị định 13/2023/NĐ-CP.
+            Mọi thắc mắc, yêu cầu truy cập, chỉnh sửa, xóa dữ liệu hoặc khiếu nại liên quan đến dữ
+            liệu cá nhân, Quý khách vui lòng liên hệ đơn vị/cá nhân quản lý dữ liệu theo thông tin
+            chính thức dưới đây. Chúng tôi cam kết phản hồi và xử lý theo đúng quy trình, thời hạn
+            tại Nghị định 13/2023/NĐ-CP và Nghị định 52/2013/NĐ-CP:
           </p>
+          <LegalEntityCard
+            title="Thông tin đơn vị quản lý dữ liệu cá nhân"
+            description="Đầu mối tiếp nhận yêu cầu tra cứu, chỉnh sửa, rút lại sự đồng ý và xóa dữ liệu cá nhân:"
+          />
         </section>
       </div>
     </PolicyLayout>

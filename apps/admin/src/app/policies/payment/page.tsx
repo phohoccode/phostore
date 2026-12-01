@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
   title: 'Chính sách thanh toán trực tuyến | PhoStore',
@@ -11,11 +12,12 @@ export const metadata: Metadata = {
 
 const TOC = [
   { id: 'hinh-thuc-thanh-toan', title: '1. Phương thức thanh toán chấp nhận' },
-  { id: 'quy-trinh-thanh-toan', title: '2. Quy trình thanh toán từng bước' },
-  { id: 'chi-phi-giao-dich', title: '3. Biểu phí & Tính toàn vẹn giá bán' },
-  { id: 'noi-dung-chuyen-khoan', title: '4. Yêu cầu về mã đơn & Nội dung chuyển khoản' },
-  { id: 'xu-ly-su-co', title: '5. Xử lý trường hợp chậm trễ hoặc phát sinh lỗi' },
-  { id: 'bao-mat-thanh-toan', title: '6. An toàn giao dịch tài chính' },
+  { id: 'quy-trinh-thanh-toan', title: '2. Quy trình thanh toán VietQR từng bước' },
+  { id: 'so-du-vi-noi-bo', title: '3. Số dư ví & Nạp ví trả trước nội bộ' },
+  { id: 'chi-phi-giao-dich', title: '4. Biểu phí & Tính toàn vẹn giá bán' },
+  { id: 'noi-dung-chuyen-khoan', title: '5. Yêu cầu về mã đơn & Nội dung chuyển khoản' },
+  { id: 'xu-ly-su-co', title: '6. Xử lý trường hợp chậm trễ hoặc phát sinh lỗi' },
+  { id: 'bao-mat-thanh-toan', title: '7. An toàn giao dịch tài chính' },
 ];
 
 export default function PaymentPolicyPage() {
@@ -23,8 +25,8 @@ export default function PaymentPolicyPage() {
     <PolicyLayout
       badge="Giao dịch trực tuyến an toàn"
       title="Chính sách thanh toán"
-      description="Quy định và hướng dẫn thanh toán tự động qua chuyển khoản ngân hàng quét mã VietQR tại website PhoStore."
-      lastUpdated="15/11/2026"
+      description="Quy định và hướng dẫn thanh toán tự động qua chuyển khoản VietQR (payOS) và Số dư ví trả trước nội bộ tại website PhoStore."
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -34,21 +36,27 @@ export default function PaymentPolicyPage() {
             1. Phương thức thanh toán chấp nhận
           </h2>
           <p>
-            Nhằm đảm bảo an toàn tuyệt đối, tối ưu hóa tốc độ xử lý và thuận tiện cho khách hàng tại
-            Việt Nam, website PhoStore áp dụng phương thức thanh toán chính thức:{' '}
-            <strong>Chuyển khoản ngân hàng quét mã VietQR tự động 24/7 qua cổng thanh toán payOS</strong>.
+            Nhằm đảm bảo an toàn tuyệt đối, tối ưu hóa tốc độ xử lý và minh bạch đối soát, website
+            PhoStore cung cấp <strong>02 phương thức thanh toán trực tuyến</strong>:
           </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+          <ul className="list-disc pl-5 space-y-2 text-slate-600">
             <li>
-              Hỗ trợ quét mã thanh toán từ ứng dụng Mobile Banking của tất cả các ngân hàng thương
-              mại tại Việt Nam (Vietcombank, MBBank, Techcombank, BIDV, VPBank, ACB, v.v.).
+              <strong>Chuyển khoản ngân hàng quét mã VietQR tự động 24/7 qua cổng payOS:</strong> Hỗ
+              trợ tất cả ứng dụng Mobile Banking tại Việt Nam (Vietcombank, MBBank, Techcombank,
+              BIDV, VPBank, ACB, v.v.) và các ví điện tử hỗ trợ quét chuẩn Napas VietQR (MoMo,
+              Viettel Money, VNPay, ZaloPay, v.v.).
             </li>
             <li>
-              Hỗ trợ các ví điện tử liên kết chuẩn Napas VietQR (MoMo, Viettel Money, VNPay, ZaloPay,
-              v.v.).
+              <strong>Thanh toán bằng Số dư ví trả trước nội bộ trên tài khoản PhoStore:</strong>{' '}
+              Khách hàng đã đăng nhập có thể nạp trước tiền qua VietQR vào số dư tài khoản tại mục{' '}
+              <Link href="/account/wallet" className="text-brand-700 font-semibold hover:underline">
+                Ví của tôi
+              </Link>{' '}
+              để thanh toán tức thì đơn hàng trên website mà không cần quét QR lại mỗi lần mua.
             </li>
             <li>
-              Giao dịch xử lý tự động liên tục cả ngày nghỉ, ngày lễ và ngoài giờ hành chính.
+              Giao dịch qua hai phương thức đều xử lý tự động 24/7, kể cả ngày nghỉ, ngày lễ và
+              ngoài giờ hành chính.
             </li>
           </ul>
         </section>
@@ -56,7 +64,7 @@ export default function PaymentPolicyPage() {
         {/* Section 2 */}
         <section id="quy-trinh-thanh-toan" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            2. Quy trình thanh toán từng bước
+            2. Quy trình thanh toán VietQR từng bước
           </h2>
           <ol className="list-decimal pl-5 space-y-2 text-slate-600">
             <li>
@@ -80,10 +88,51 @@ export default function PaymentPolicyPage() {
           </ol>
         </section>
 
-        {/* Section 3 */}
+        {/* Section 3: Wallet */}
+        <section id="so-du-vi-noi-bo" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            3. Số dư ví & Nạp ví trả trước nội bộ
+          </h2>
+          <div className="rounded-none border-l-2 border-blue-500 bg-blue-50/60 p-4 space-y-1.5">
+            <span className="font-bold text-blue-950 block">Bản chất số dư tài khoản nội bộ:</span>
+            <p className="text-xs text-blue-900 leading-relaxed">
+              &ldquo;Ví của tôi&rdquo; trên PhoStore là <strong>số dư ghi nhận trả trước nội bộ</strong>{' '}
+              chỉ dùng để mua sản phẩm số tại website PhoStore. Hệ thống{' '}
+              <strong>không phải ví điện tử / tổ chức trung gian thanh toán</strong>, không hỗ trợ
+              chuyển tiền giữa các người dùng và không hỗ trợ thanh toán ngoài phạm vi website.
+            </p>
+          </div>
+          <ul className="list-disc pl-5 space-y-2 text-slate-600">
+            <li>
+              <strong>Cách nạp tiền vào ví:</strong> Khách hàng đăng nhập, truy cập{' '}
+              <Link href="/account/wallet" className="text-brand-700 font-semibold hover:underline">
+                Ví của tôi
+              </Link>{' '}
+              (hoặc chọn nạp nhanh ngay tại màn hình Thanh toán khi số dư không đủ), nhập số tiền
+              cần nạp và quét mã VietQR qua cổng payOS. Số dư khả dụng được cộng tự động ngay khi
+              payOS xác nhận giao dịch (phí nạp: 0 ₫).
+            </li>
+            <li>
+              <strong>Thanh toán đơn hàng bằng Số dư ví:</strong> Tại trang Thanh toán, khách hàng
+              chọn phương thức <em>&ldquo;Số dư ví&rdquo;</em>. Hệ thống kiểm tra số dư khả dụng và
+              khấu trừ chính xác giá trị đơn hàng để kích hoạt bàn giao tức thì.
+            </li>
+            <li>
+              <strong>Xử lý số dư khi hủy đơn hoặc hoàn tiền:</strong> Nếu đơn hàng thanh toán bằng
+              Số dư ví bị lỗi cung ứng không thể khắc phục, tiền được hoàn trả 100% lại vào Số dư
+              ví hoặc hoàn về tài khoản ngân hàng chính chủ theo thỏa thuận và quy định tại{' '}
+              <Link href="/policies/refund" className="text-brand-700 font-semibold hover:underline">
+                Chính sách đổi trả &amp; hoàn tiền
+              </Link>
+              .
+            </li>
+          </ul>
+        </section>
+
+        {/* Section 4 */}
         <section id="chi-phi-giao-dich" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Biểu phí & Tính toàn vẹn giá bán
+            4. Biểu phí & Tính toàn vẹn giá bán
           </h2>
           <div className="rounded-none border-l-2 border-emerald-500 bg-emerald-50/60 p-4 space-y-1.5">
             <span className="font-bold text-emerald-950 block">Miễn phí giao dịch hoàn toàn:</span>
@@ -99,10 +148,10 @@ export default function PaymentPolicyPage() {
           </p>
         </section>
 
-        {/* Section 4 */}
+        {/* Section 5 */}
         <section id="noi-dung-chuyen-khoan" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            4. Yêu cầu về mã đơn & Nội dung chuyển khoản
+            5. Yêu cầu về mã đơn & Nội dung chuyển khoản
           </h2>
           <p>
             Mã VietQR do hệ thống tạo ra đã được cấu hình sẵn nội dung chuyển khoản tự động tương ứng
@@ -119,10 +168,10 @@ export default function PaymentPolicyPage() {
           </div>
         </section>
 
-        {/* Section 5 */}
+        {/* Section 6 */}
         <section id="xu-ly-su-co" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            5. Xử lý trường hợp chậm trễ hoặc phát sinh lỗi
+            6. Xử lý trường hợp chậm trễ hoặc phát sinh lỗi
           </h2>
           <p>
             Trong phần lớn trường hợp, hệ thống nhận diện giao dịch thành công trong vòng 5 - 15 giây.
@@ -139,7 +188,7 @@ export default function PaymentPolicyPage() {
             </li>
             <li>
               <strong>Hỗ trợ đối soát thủ công:</strong> Quý khách gửi ảnh chụp biên lai chuyển tiền
-              thành công kèm mã đơn hàng tới kênh Telegram{' '}
+              thành công kèm mã đơn hàng tới các kênh chính thức bên dưới (Telegram{' '}
               <a
                 href="https://t.me/phohoccode"
                 target="_blank"
@@ -148,16 +197,17 @@ export default function PaymentPolicyPage() {
               >
                 @phohoccode
               </a>
-              . Kỹ thuật viên sẽ kiểm tra trực tiếp với cổng payOS và hoàn tất kích hoạt đơn hàng cho
-              Quý khách ngay lập tức.
+              , Email hoặc Hotline). Kỹ thuật viên sẽ kiểm tra trực tiếp với cổng payOS và hoàn tất
+              kích hoạt đơn hàng hoặc hoàn tiền nếu giao dịch không thể cung ứng.
             </li>
           </ul>
+          <LegalEntityCard />
         </section>
 
-        {/* Section 6 */}
+        {/* Section 7 */}
         <section id="bao-mat-thanh-toan" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            6. An toàn giao dịch tài chính
+            7. An toàn giao dịch tài chính
           </h2>
           <p>
             PhoStore không đóng vai trò tổ chức tài chính hoặc cổng thanh toán trực tiếp. Toàn bộ hạ

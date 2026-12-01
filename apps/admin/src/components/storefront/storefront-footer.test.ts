@@ -21,6 +21,8 @@ test('StorefrontFooter renders all 4 required information groups in production F
   assert.ok(html.includes('Bảo mật dữ liệu cá nhân'));
   assert.ok(html.includes('href="/policies/payment"'));
   assert.ok(html.includes('Chính sách thanh toán'));
+  assert.ok(html.includes('href="/policies/pricing"'));
+  assert.ok(html.includes('Chính sách giá'));
   assert.ok(html.includes('href="/policies/delivery"'));
   assert.ok(html.includes('Giao nhận sản phẩm số'));
   assert.ok(html.includes('href="/policies/refund"'));

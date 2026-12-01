@@ -102,6 +102,14 @@ export function StorefrontFooter() {
               </li>
               <li>
                 <Link
+                  href="/policies/pricing"
+                  className="hover:text-brand-700 hover:underline underline-offset-4 transition inline-block py-0.5"
+                >
+                  Chính sách giá
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/policies/delivery"
                   className="hover:text-brand-700 hover:underline underline-offset-4 transition inline-block py-0.5"
                 >
@@ -284,6 +292,10 @@ export function StorefrontFooter() {
             <span>•</span>
             <Link href="/policies/privacy" className="hover:text-slate-700 transition">
               Bảo mật
+            </Link>
+            <span>•</span>
+            <Link href="/policies/pricing" className="hover:text-slate-700 transition">
+              Chính sách giá
             </Link>
             <span>•</span>
             <Link href="/support/complaints" className="hover:text-slate-700 transition">

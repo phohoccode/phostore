@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default function ComplaintsPage() {
       badge="Hỗ trợ & Bảo vệ người tiêu dùng"
       title="Quy trình giải quyết khiếu nại"
       description="Cơ chế tiếp nhận phản ánh, quy trình đối soát minh bạch và giải quyết tranh chấp phát sinh giữa PhoStore và khách hàng."
-      lastUpdated="15/11/2026"
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -45,18 +46,27 @@ export default function ComplaintsPage() {
         </section>
 
         {/* Section 2 */}
-        <section id="kenh-tiep-nhan" className="space-y-3">
+        <section id="kenh-tiep-nhan" className="space-y-4">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
             2. Các kênh chính thức tiếp nhận khiếu nại
           </h2>
-          <p>Khách hàng có thể gửi khiếu nại hoặc phản ánh chất lượng dịch vụ thông qua các kênh sau:</p>
+          <p>
+            Khách hàng có thể gửi phản ánh, yêu cầu hỗ trợ hoặc khiếu nại thông qua đầy đủ các kênh
+            chính thức dưới đây (<strong>kể cả khi chưa đăng nhập tài khoản</strong>):
+          </p>
+
+          <LegalEntityCard
+            title="Đầu mối tiếp nhận phản ánh & khiếu nại"
+            description="Quý khách gửi kèm Mã đơn hàng (#SS...), email/tài khoản đặt mua và ảnh chụp màn hình/biên lai (nếu có) qua Email, Hotline, Địa chỉ liên hệ hoặc Telegram:"
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-2">
               <span className="font-bold text-slate-900 block text-xs uppercase tracking-wider">
-                Kênh trực tuyến nhanh (Telegram):
+                Kênh trực tuyến (không cần đăng nhập):
               </span>
               <p className="text-xs text-slate-600">
-                Nhắn tin trực tiếp với bộ phận chăm sóc khách hàng tại:{' '}
+                Gửi tin nhắn trực tiếp qua Telegram{' '}
                 <a
                   href="https://t.me/phohoccode"
                   target="_blank"
@@ -65,21 +75,22 @@ export default function ComplaintsPage() {
                 >
                   @phohoccode
                 </a>
-                . Thời gian phản hồi thông thường trong vòng 15 - 30 phút.
+                , Facebook, Zalo hoặc Email/Hotline chính thức. Thời gian phản hồi thông thường
+                trong vòng 15 - 30 phút (khung giờ hỗ trợ trực tiếp 08:00–22:00 hàng ngày).
               </p>
               <SupportContactLinks showTelegram={false} showLabels={true} size="sm" />
             </div>
 
             <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-2">
               <span className="font-bold text-slate-900 block text-xs uppercase tracking-wider">
-                Khu vực quản trị đơn hàng:
+                Khu vực quản trị đơn hàng (đã đăng nhập):
               </span>
               <p className="text-xs text-slate-600">
-                Gửi yêu cầu hỗ trợ trực tiếp từ đơn hàng có vấn đề tại trang{' '}
+                Tra cứu trạng thái và gửi yêu cầu xử lý trực tiếp theo từng đơn hàng tại trang{' '}
                 <Link href="/account/orders" className="text-brand-700 font-semibold hover:underline">
-                  Đơn hàng & Bản quyền
-                </Link>
-                .
+                  Đơn hàng &amp; Bản quyền
+                </Link>{' '}
+                hoặc qua Telegram Bot.
               </p>
             </div>
           </div>

@@ -163,6 +163,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   <span className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-700 tabular-nums block">
                     {formatVnd(product.priceVnd)}
                   </span>
+                  <span className="mt-1 block text-[11px] text-slate-500">
+                    Đơn vị VND • Đã gồm nghĩa vụ thuế hiện hành • Miễn phí thanh toán &amp; giao số (0 ₫){' '}
+                    <Link href="/policies/pricing" className="text-brand-700 hover:underline">
+                      (Chính sách giá)
+                    </Link>
+                  </span>
                 </div>
 
                 {/* Quantitative or qualitative stock indicator - aligned right on desktop, underneath on mobile */}

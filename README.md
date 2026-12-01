@@ -145,7 +145,7 @@ docker compose --env-file .env -f compose.yml -f compose.production.yml -f compo
 
 ## Biến môi trường
 
-Tham chiếu đầy đủ **125 biến** được sắp xếp đồng nhất thành **12 nhóm** theo tầng vận hành và phạm vi sử dụng trong [.env.example](.env.example) (local) và [.env.production.example](.env.production.example) (production). Các biến boolean bắt buộc viết thường (`true` / `false`).
+Tham chiếu đầy đủ **126 biến** được sắp xếp đồng nhất thành **12 nhóm** theo tầng vận hành và phạm vi sử dụng trong [.env.example](.env.example) (local) và [.env.production.example](.env.production.example) (production). Các biến boolean bắt buộc viết thường (`true` / `false`).
 
 | STT | Nhóm | Biến tiêu biểu | Phạm vi sử dụng / Mô tả |
 |---|---|---|---|

@@ -15,6 +15,7 @@ const TOC = [
   { id: 'thoi-gian-ban-giao', title: '3. Thời gian xử lý & Bàn giao sản phẩm' },
   { id: 'kiem-tra-tiep-nhan', title: '4. Hướng dẫn kiểm tra & Tiếp nhận tài nguyên' },
   { id: 'su-co-giao-hang', title: '5. Xử lý sự cố chậm trễ hoặc giao hàng gián đoạn' },
+  { id: 'cham-dut-cung-cap', title: '6. Tạm ngưng, chấm dứt dịch vụ & Lưu trữ tệp' },
 ];
 
 export default function DeliveryPolicyPage() {
@@ -23,7 +24,7 @@ export default function DeliveryPolicyPage() {
       badge="Phương thức cung ứng dịch vụ"
       title="Chính sách giao nhận sản phẩm số"
       description="Quy chế bàn giao trực tuyến tài nguyên số, bản quyền phần mềm và tệp tin điện tử tại website PhoStore."
-      lastUpdated="15/11/2026"
+      lastUpdated="01/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
@@ -125,6 +126,31 @@ export default function DeliveryPolicyPage() {
                 @phohoccode
               </a>{' '}
               để được cấp phát thủ công hoặc kích hoạt quyền lợi hoàn tiền nếu kho không thể cung ứng.
+            </li>
+          </ul>
+        </section>
+
+        {/* Section 6 */}
+        <section id="cham-dut-cung-cap" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            6. Tạm ngưng, chấm dứt dịch vụ &amp; Lưu trữ tệp bàn giao
+          </h2>
+          <ul className="list-disc pl-5 space-y-2 text-slate-600">
+            <li>
+              <strong>Lưu trữ dữ liệu bàn giao:</strong> Lịch sử đơn hàng và dữ liệu bàn giao sản
+              phẩm số (bao gồm liên kết tải gói tệp <code>.ZIP</code>) được lưu trữ bảo mật trong
+              tài khoản khách hàng tối thiểu <strong>03 năm</strong> kể từ ngày giao dịch phát sinh
+              (trừ trường hợp khách hàng chủ động yêu cầu xóa dữ liệu tài khoản theo Chính sách bảo
+              mật).
+            </li>
+            <li>
+              <strong>Chấm dứt cung cấp dịch vụ:</strong> Quyền sử dụng dịch vụ/bản quyền kết thúc
+              khi hết thời hạn sử dụng ghi trên gói sản phẩm hoặc khi đơn hàng bị chấm dứt do vi phạm
+              điều khoản sử dụng (chi tiết xem tại{' '}
+              <Link href="/policies/refund" className="text-brand-700 font-semibold hover:underline">
+                Chính sách đổi trả &amp; hoàn tiền
+              </Link>
+              ).
             </li>
           </ul>
         </section>
