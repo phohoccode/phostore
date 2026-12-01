@@ -1,6 +1,6 @@
 import type { CanbosoWalletResponse, CanbosoReadResponse } from '@sumistore/contracts';
 import type { AdminServerTransport } from '../transport.js';
-import { queryString } from './helpers.js';
+import { createSupplierAdminEndpoints } from './supplier-endpoint-factory.js';
 
 export interface CanbosoAdminApi {
   getCanbosoProducts(input?: { page?: number; limit?: number }): Promise<CanbosoReadResponse>;
@@ -9,36 +9,32 @@ export interface CanbosoAdminApi {
   refreshCanboso(endpoint: 'balance'): Promise<CanbosoWalletResponse>;
   refreshCanboso(
     endpoint: 'products' | 'balance' | 'orders',
-  ): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
+  ): Promise<CanbosoReadResponse>;
 }
 
 export function createCanbosoAdminApi(transport: AdminServerTransport): CanbosoAdminApi {
+  const endpoints = createSupplierAdminEndpoints<
+    never,
+    CanbosoWalletResponse,
+    CanbosoReadResponse,
+    CanbosoReadResponse,
+    CanbosoReadResponse
+  >(transport, 'canboso');
+
   function refreshCanboso(endpoint: 'balance'): Promise<CanbosoWalletResponse>;
   function refreshCanboso(
     endpoint: 'products' | 'balance' | 'orders',
-  ): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
-  async function refreshCanboso(
+  ): Promise<CanbosoReadResponse>;
+  function refreshCanboso(
     endpoint: 'products' | 'balance' | 'orders',
-  ): Promise<import('@sumistore/contracts').CanbosoReadResponse> {
-    return transport.request(
-      'POST',
-      '/admin/suppliers/canboso/refresh',
-      undefined,
-      { endpoint },
-      30000,
-    );
+  ): Promise<CanbosoReadResponse> {
+    return endpoints.refresh(endpoint);
   }
-  const provider: CanbosoAdminApi = {
-    async getCanbosoProducts(input = {}) {
-      return transport.get(`/admin/suppliers/canboso/products${queryString(input)}`);
-    },
-    async getCanbosoBalance() {
-      return transport.get('/admin/suppliers/canboso/balance');
-    },
-    async getCanbosoOrders(input = {}) {
-      return transport.get(`/admin/suppliers/canboso/orders${queryString(input)}`);
-    },
+
+  return {
+    getCanbosoProducts: (input = {}) => endpoints.getProducts(input),
+    getCanbosoBalance: endpoints.getBalance,
+    getCanbosoOrders: (input = {}) => endpoints.getOrders(input),
     refreshCanboso,
   };
-  return provider;
 }

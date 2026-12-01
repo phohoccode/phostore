@@ -159,16 +159,7 @@ export async function fetchCatalogProductDetail(
   );
 }
 
-/**
- * Định dạng giá tiền VND chuẩn Việt Nam
- */
-export function formatVnd(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export { formatVnd } from './formatters-date-money';
 
 /**
  * Định dạng ngày giờ giờ Việt Nam (Asia/Ho_Chi_Minh)

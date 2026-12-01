@@ -1,6 +1,7 @@
 import type { CatalogReadSnapshot } from '@sumistore/contracts';
 import type { AdminQueryClient } from '../admin-query-client';
 import type { RequestOptions } from './request-options';
+import { createSupplierEndpointClient } from './supplier-endpoint-factory';
 
 export type NghienaiStatus = {
   supplierId: 'nghienai';
@@ -25,23 +26,16 @@ export interface NghienaiDataProvider {
 }
 
 export function createNghienaiDataProvider(client: AdminQueryClient): NghienaiDataProvider {
+  const endpoints = createSupplierEndpointClient<
+    NghienaiStatus,
+    { snapshot: CatalogReadSnapshot },
+    never,
+    never
+  >(client, 'nghienai');
+
   return {
-    async getNghienaiStatus(options) {
-      return client.request<NghienaiStatus>('suppliers/nghienai/status', {
-        signal: options?.signal,
-      });
-    },
-    async getNghienaiBalance(options) {
-      return client.request<{ snapshot: CatalogReadSnapshot }>('suppliers/nghienai/balance', {
-        signal: options?.signal,
-      });
-    },
-    async refreshNghienai(endpoint, options) {
-      return client.request<{ snapshot: CatalogReadSnapshot }>('suppliers/nghienai/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ endpoint }),
-        signal: options?.signal,
-      });
-    },
+    getNghienaiStatus: endpoints.getStatus,
+    getNghienaiBalance: endpoints.getBalance,
+    refreshNghienai: endpoints.refresh,
   };
 }

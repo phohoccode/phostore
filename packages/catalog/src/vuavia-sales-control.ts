@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { z } from 'zod';
 import {
   isVuaviaSalesApproval,
@@ -7,8 +7,12 @@ import {
   type SupplierSalesControlDto,
 } from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
-import { SupplierReadError } from './canboso-read.js';
 import { VuaviaReadService } from './vuavia-read.js';
+import {
+  disableSupplierSalesInTx,
+  querySupplierOfferCounts,
+  refreshFreshSnapshotOrFallback,
+} from './supplier-sales-control-shared.js';
 
 const eligible = `o.last_synced_at >= now()-interval '60 seconds'
   AND o.last_synced_at <= now()+interval '5 seconds'
@@ -48,7 +52,7 @@ export class VuaviaSalesControl {
       const control = (await c.query('SELECT * FROM vuavia_purchase_control WHERE singleton'))
         .rows[0];
       const approvalRequired = !this.approved(control);
-      const counts = await this.counts(c);
+      const counts = await querySupplierOfferCounts(c, 'vuavia', eligible);
       return {
         supplierId: 'vuavia',
         enabled: supplier?.status === 'ENABLED' && control?.enabled === true,
@@ -76,25 +80,12 @@ export class VuaviaSalesControl {
     );
   }
 
-  private async fresh(endpoint: 'products' | 'balance') {
-    try {
-      return await this.read.refresh(endpoint);
-    } catch (error) {
-      // The scheduler may have just refreshed: reuse only its successful, fresh snapshot.
-      if (
-        !(error instanceof SupplierReadError) ||
-        !['VUAVIA_REFRESH_COOLDOWN', 'VUAVIA_REFRESH_IN_PROGRESS'].includes(error.code)
-      )
-        throw error;
-      const snapshot = await this.read.snapshot(endpoint);
-      if (
-        snapshot.is_stale ||
-        !snapshot.fetched_at ||
-        new Date(snapshot.fetched_at).getTime() > Date.now() + 5000
-      )
-        throw error;
-      return snapshot;
-    }
+  private fresh(endpoint: 'products' | 'balance') {
+    return refreshFreshSnapshotOrFallback({
+      refresh: () => this.read.refresh(endpoint),
+      snapshot: () => this.read.snapshot(endpoint),
+      cooldownCodes: ['VUAVIA_REFRESH_COOLDOWN', 'VUAVIA_REFRESH_IN_PROGRESS'],
+    });
   }
 
   async enable(actor: string, approval?: SupplierApproval): Promise<SupplierSalesControlDto> {
@@ -162,7 +153,7 @@ export class VuaviaSalesControl {
       await c.query(
         "SELECT o.id FROM supplier_offers o WHERE o.supplier_id='vuavia' ORDER BY o.id FOR UPDATE",
       );
-      const counts = await this.counts(c);
+      const counts = await querySupplierOfferCounts(c, 'vuavia', eligible);
       if (!counts.eligibleOfferCount) throw new CatalogError('VUAVIA_NO_ELIGIBLE_OFFERS', 409);
       if (parsed?.success) {
         await c.query(
@@ -210,43 +201,14 @@ export class VuaviaSalesControl {
   }
 
   async disable(actor: string): Promise<SupplierSalesControlDto> {
-    const c = await this.pool.connect();
-    try {
-      await c.query('BEGIN');
-      await c.query("SET LOCAL lock_timeout='3s'");
-      await c.query('SELECT pg_advisory_xact_lock(73100061,hashtext(current_schema()))');
-      await c.query("SELECT id FROM suppliers WHERE id='vuavia' FOR UPDATE");
-      await c.query('SELECT singleton FROM vuavia_purchase_control WHERE singleton FOR UPDATE');
-      await c.query(
-        "UPDATE supplier_offers SET enabled=false,updated_at=now() WHERE supplier_id='vuavia'",
-      );
-      await c.query('UPDATE vuavia_purchase_control SET enabled=false WHERE singleton');
-      await c.query("UPDATE suppliers SET status='DISABLED',updated_at=now() WHERE id='vuavia'");
-      await c.query(
-        `INSERT INTO audit_logs(action,aggregate_type,actor_subject,metadata) VALUES('VUAVIA_SALES_DISABLED','supplier',$1,'{}'::jsonb)`,
-        [actor],
-      );
-      await c.query('COMMIT');
-    } catch (error) {
-      await c.query('ROLLBACK').catch(() => undefined);
-      throw error;
-    } finally {
-      c.release();
-    }
+    await disableSupplierSalesInTx({
+      pool: this.pool,
+      supplierId: 'vuavia',
+      lockKey: 73100061,
+      controlTable: 'vuavia_purchase_control',
+      auditAction: 'VUAVIA_SALES_DISABLED',
+      actor,
+    });
     return this.status();
-  }
-
-  private async counts(c: PoolClient) {
-    const row = (
-      await c.query(`SELECT count(*) FILTER(WHERE ${eligible})::int eligible,
-      count(*) FILTER(WHERE o.enabled)::int enabled,
-      count(*) FILTER(WHERE ${eligible} AND p.sellable)::int published
-      FROM supplier_offers o LEFT JOIN store_products p ON p.id=o.store_product_id WHERE o.supplier_id='vuavia'`)
-    ).rows[0];
-    return {
-      eligibleOfferCount: Number(row?.eligible ?? 0),
-      enabledOfferCount: Number(row?.enabled ?? 0),
-      publishedEligibleCount: Number(row?.published ?? 0),
-    };
   }
 }

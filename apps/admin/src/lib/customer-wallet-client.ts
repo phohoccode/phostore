@@ -68,17 +68,7 @@ export class CustomerWalletApiError extends Error {
   }
 }
 
-/**
- * Format integer VND with Vietnamese locale
- */
-export function formatVnd(amount: number): string {
-  if (!Number.isFinite(amount)) return '0 ₫';
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export { formatVnd } from './formatters-date-money';
 
 /**
  * Generate client-side top-up idempotency key (between 8 and 64 characters)

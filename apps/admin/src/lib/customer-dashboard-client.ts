@@ -334,15 +334,7 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   window.URL.revokeObjectURL(url);
 }
 
-/**
- * Định dạng tiền VND chuẩn Việt Nam
- */
-export function formatVnd(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(amount);
-}
+export { formatVnd } from './formatters-date-money';
 
 /**
  * Định dạng ngày giờ giờ Việt Nam (Asia/Ho_Chi_Minh)

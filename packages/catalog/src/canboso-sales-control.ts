@@ -2,12 +2,25 @@ import type { Pool, PoolClient } from 'pg';
 import type { CanbosoSalesControlDto } from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
 import { CanbosoReadService, SupplierReadError } from './canboso-read.js';
+import {
+  disableSupplierSalesInTx,
+  querySupplierOfferCounts,
+} from './supplier-sales-control-shared.js';
 
 type OfferCounts = {
   eligible: number;
   enabled: number;
   published: number;
 };
+
+const canbosoEligible = `o.last_synced_at >= now()-interval '60 seconds'
+  AND o.product_type='account' AND o.price_currency='VND'
+  AND o.price_amount IS NOT NULL AND o.price_amount=trunc(o.price_amount)
+  AND o.price_amount>0 AND o.stock_status='IN_STOCK' AND COALESCE(o.stock_count,0)>0
+  AND o.store_product_id IS NOT NULL
+  AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'customerEmail')::boolean,false)
+  AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'customerAccounts')::boolean,false)
+  AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'slotMonths')::boolean,false)`;
 
 /**
  * One operator action for CanBoSo sales. Runtime flags remain deployment
@@ -92,22 +105,10 @@ export class CanbosoSalesControl {
       );
       await client.query('UPDATE canboso_purchase_control SET enabled=true WHERE singleton');
       const activated = await client.query(
-        `UPDATE supplier_offers
+        `UPDATE supplier_offers o
          SET enabled=true,updated_at=now()
-         WHERE supplier_id='canboso'
-           AND last_synced_at >= now()-interval '60 seconds'
-           AND product_type='account'
-           AND price_currency='VND'
-           AND price_amount IS NOT NULL
-           AND price_amount=trunc(price_amount)
-           AND price_amount>0
-           AND stock_status='IN_STOCK'
-           AND COALESCE(stock_count,0)>0
-           AND store_product_id IS NOT NULL
-           AND NOT COALESCE((metadata->'purchaseRequirements'->>'customerEmail')::boolean,false)
-           AND NOT COALESCE((metadata->'purchaseRequirements'->>'customerAccounts')::boolean,false)
-           AND NOT COALESCE((metadata->'purchaseRequirements'->>'slotMonths')::boolean,false)
-         RETURNING id`,
+         WHERE o.supplier_id='canboso' AND ${canbosoEligible}
+         RETURNING o.id`,
       );
       await client.query(
         `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata)
@@ -132,60 +133,24 @@ export class CanbosoSalesControl {
   }
 
   async disable(actor: string): Promise<CanbosoSalesControlDto> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query("SET LOCAL lock_timeout='3s'");
-      await client.query('SELECT pg_advisory_xact_lock(73100061,hashtext(current_schema()))');
-      await client.query(
-        "UPDATE supplier_offers SET enabled=false,updated_at=now() WHERE supplier_id='canboso'",
-      );
-      await client.query('UPDATE canboso_purchase_control SET enabled=false WHERE singleton');
-      await client.query(
-        "UPDATE suppliers SET status='DISABLED',updated_at=now() WHERE id='canboso'",
-      );
-      await client.query(
-        `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata)
-         VALUES('CANBOSO_SALES_DISABLED','supplier',NULL,$1,'{}'::jsonb)`,
-        [actor],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+    await disableSupplierSalesInTx({
+      pool: this.pool,
+      supplierId: 'canboso',
+      lockKey: 73100061,
+      controlTable: 'canboso_purchase_control',
+      auditAction: 'CANBOSO_SALES_DISABLED',
+      actor,
+      nullAggregateId: true,
+    });
     return this.status();
   }
 
   private async countOffers(client: PoolClient): Promise<OfferCounts> {
-    const row = (
-      await client.query(
-        `SELECT
-          count(*) FILTER (WHERE o.last_synced_at >= now()-interval '60 seconds'
-            AND o.product_type='account' AND o.price_currency='VND'
-            AND o.price_amount IS NOT NULL AND o.price_amount=trunc(o.price_amount)
-            AND o.price_amount>0 AND o.stock_status='IN_STOCK' AND COALESCE(o.stock_count,0)>0
-            AND o.store_product_id IS NOT NULL
-            AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'customerEmail')::boolean,false)
-            AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'customerAccounts')::boolean,false)
-            AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'slotMonths')::boolean,false))::int AS eligible,
-          count(*) FILTER (WHERE o.enabled)::int AS enabled,
-          count(*) FILTER (WHERE o.last_synced_at >= now()-interval '60 seconds'
-            AND o.product_type='account' AND o.price_currency='VND'
-            AND o.price_amount IS NOT NULL AND o.price_amount=trunc(o.price_amount)
-            AND o.price_amount>0 AND o.stock_status='IN_STOCK' AND COALESCE(o.stock_count,0)>0
-            AND o.store_product_id IS NOT NULL AND p.sellable)::int AS published
-         FROM supplier_offers o
-         LEFT JOIN store_products p ON p.id=o.store_product_id
-         WHERE o.supplier_id='canboso'`,
-      )
-    ).rows[0];
+    const counts = await querySupplierOfferCounts(client, 'canboso', canbosoEligible);
     return {
-      eligible: Number(row?.eligible ?? 0),
-      enabled: Number(row?.enabled ?? 0),
-      published: Number(row?.published ?? 0),
+      eligible: counts.eligibleOfferCount,
+      enabled: counts.enabledOfferCount,
+      published: counts.publishedEligibleCount,
     };
   }
 

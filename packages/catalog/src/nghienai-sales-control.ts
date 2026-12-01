@@ -1,9 +1,13 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import type { SupplierSalesControlDto } from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
-import { SupplierReadError } from './canboso-read.js';
 import { NghienaiReadService } from './nghienai-read.js';
 import type { SupplierSalesControlAdapter } from './supplier-sales-control.js';
+import {
+  disableSupplierSalesInTx,
+  querySupplierOfferCounts,
+  refreshFreshSnapshotOrFallback,
+} from './supplier-sales-control-shared.js';
 
 const eligible = `o.last_synced_at >= now()-interval '60 seconds'
   AND o.last_synced_at <= now()+interval '5 seconds'
@@ -36,7 +40,7 @@ export class NghienaiSalesControl implements SupplierSalesControlAdapter {
       const control = (
         await c.query('SELECT enabled FROM nghienai_purchase_control WHERE singleton')
       ).rows[0];
-      const counts = await this.counts(c);
+      const counts = await querySupplierOfferCounts(c, 'nghienai', eligible);
       return {
         supplierId: 'nghienai',
         enabled: supplier?.status === 'ENABLED' && control?.enabled === true,
@@ -56,25 +60,12 @@ export class NghienaiSalesControl implements SupplierSalesControlAdapter {
     }
   }
 
-  private async fresh(endpoint: 'products' | 'balance', actor: string) {
-    try {
-      return await this.read.refresh(endpoint, actor);
-    } catch (error) {
-      // The scheduler may have just refreshed: reuse only its successful, fresh snapshot.
-      if (
-        !(error instanceof SupplierReadError) ||
-        !['NGHIENAI_REFRESH_COOLDOWN', 'NGHIENAI_REFRESH_IN_PROGRESS'].includes(error.code)
-      )
-        throw error;
-      const snapshot = await this.read.snapshot(endpoint);
-      if (
-        snapshot.is_stale ||
-        !snapshot.fetched_at ||
-        new Date(snapshot.fetched_at).getTime() > Date.now() + 5000
-      )
-        throw error;
-      return snapshot;
-    }
+  private fresh(endpoint: 'products' | 'balance', actor: string) {
+    return refreshFreshSnapshotOrFallback({
+      refresh: () => this.read.refresh(endpoint, actor),
+      snapshot: () => this.read.snapshot(endpoint),
+      cooldownCodes: ['NGHIENAI_REFRESH_COOLDOWN', 'NGHIENAI_REFRESH_IN_PROGRESS'],
+    });
   }
 
   async enable(actor: string): Promise<SupplierSalesControlDto> {
@@ -109,7 +100,7 @@ export class NghienaiSalesControl implements SupplierSalesControlAdapter {
         await c.query('SELECT enabled FROM nghienai_purchase_control WHERE singleton FOR UPDATE')
       ).rows[0];
       if (!supplier || !control) throw new CatalogError('NGHIENAI_SCHEMA_NOT_READY', 503);
-      const counts = await this.counts(c);
+      const counts = await querySupplierOfferCounts(c, 'nghienai', eligible);
       if (!counts.eligibleOfferCount) throw new CatalogError('NGHIENAI_NO_ELIGIBLE_OFFERS', 409);
 
       await c.query("UPDATE suppliers SET status='ENABLED', updated_at=now() WHERE id='nghienai'");
@@ -142,48 +133,14 @@ export class NghienaiSalesControl implements SupplierSalesControlAdapter {
   }
 
   async disable(actor: string): Promise<SupplierSalesControlDto> {
-    const c = await this.pool.connect();
-    try {
-      await c.query('BEGIN');
-      await c.query("SET LOCAL lock_timeout='3s'");
-      await c.query('SELECT pg_advisory_xact_lock(73100063, hashtext(current_schema()))');
-      await c.query("SELECT id FROM suppliers WHERE id='nghienai' FOR UPDATE");
-      await c.query('SELECT singleton FROM nghienai_purchase_control WHERE singleton FOR UPDATE');
-      await c.query(
-        "UPDATE supplier_offers SET enabled=false, updated_at=now() WHERE supplier_id='nghienai'",
-      );
-      await c.query('UPDATE nghienai_purchase_control SET enabled=false WHERE singleton');
-      await c.query("UPDATE suppliers SET status='DISABLED', updated_at=now() WHERE id='nghienai'");
-      await c.query(
-        `INSERT INTO audit_logs(action, aggregate_type, actor_subject, metadata)
-         VALUES ('NGHIENAI_SALES_DISABLED', 'supplier', $1, '{}'::jsonb)`,
-        [actor],
-      );
-      await c.query('COMMIT');
-    } catch (error) {
-      await c.query('ROLLBACK').catch(() => {});
-      throw error;
-    } finally {
-      c.release();
-    }
+    await disableSupplierSalesInTx({
+      pool: this.pool,
+      supplierId: 'nghienai',
+      lockKey: 73100063,
+      controlTable: 'nghienai_purchase_control',
+      auditAction: 'NGHIENAI_SALES_DISABLED',
+      actor,
+    });
     return this.status();
-  }
-
-  private async counts(c: PoolClient) {
-    const row = (
-      await c.query(
-        `SELECT count(*) FILTER(WHERE ${eligible})::int eligible,
-                count(*) FILTER(WHERE o.enabled)::int enabled,
-                count(*) FILTER(WHERE ${eligible} AND p.sellable)::int published
-         FROM supplier_offers o
-         LEFT JOIN store_products p ON p.id = o.store_product_id
-         WHERE o.supplier_id = 'nghienai'`,
-      )
-    ).rows[0];
-    return {
-      eligibleOfferCount: Number(row?.eligible ?? 0),
-      enabledOfferCount: Number(row?.enabled ?? 0),
-      publishedEligibleCount: Number(row?.published ?? 0),
-    };
   }
 }

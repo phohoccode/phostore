@@ -11,6 +11,7 @@ import type {
 import type { AdminServerTransport } from '../transport.js';
 import { AdminServerApiError } from '../auth.js';
 import { queryString } from './helpers.js';
+import { createSupplierAdminEndpoints } from './supplier-endpoint-factory.js';
 
 export interface VuaviaAdminApi {
   getVuaviaStatus(): Promise<VuaviaStatus>;
@@ -35,36 +36,30 @@ export interface VuaviaAdminApi {
 }
 
 export function createVuaviaAdminApi(transport: AdminServerTransport): VuaviaAdminApi {
-  const provider: VuaviaAdminApi = {
-    getVuaviaStatus() {
-      return transport.get('/admin/suppliers/vuavia/status');
-    },
-    getVuaviaBalance() {
-      return transport.get('/admin/suppliers/vuavia/balance');
-    },
-    getVuaviaProducts(input = {}) {
-      return transport.get(`/admin/suppliers/vuavia/products${queryString(input)}`);
-    },
-    getVuaviaOrders(input = {}) {
-      return transport.get(`/admin/suppliers/vuavia/orders${queryString(input)}`);
-    },
-    async getVuaviaOrder(id) {
-      if (!Number.isSafeInteger(id) || id < 1)
-        throw new AdminServerApiError('INVALID_ORDER_ID', 400, null);
-      return transport.get(`/admin/suppliers/vuavia/orders/${id}`);
-    },
+  const endpoints = createSupplierAdminEndpoints<
+    VuaviaStatus,
+    { snapshot: VuaviaReadSnapshot },
+    VuaviaPage<VuaviaProductMetadata>,
+    VuaviaPage<VuaviaOrderMetadata>
+  >(transport, 'vuavia', { refreshTimeoutMs: 125000 });
+
+  return {
+    getVuaviaStatus: endpoints.getStatus,
+    getVuaviaBalance: endpoints.getBalance,
+    getVuaviaProducts: (input = {}) =>
+      endpoints.getProducts({
+        page: input.page,
+        size: input.size,
+        q: input.q,
+        categoryId: input.categoryId,
+        sort: input.sort,
+      }),
+    getVuaviaOrders: (input = {}) => endpoints.getOrders(input),
+    getVuaviaOrder: (id) => endpoints.getOrder<VuaviaOrderMetadata>(id),
     getVuaviaReconciliation(input = {}) {
       return transport.get(`/admin/suppliers/vuavia/reconciliation${queryString(input)}`);
     },
-    refreshVuavia(endpoint) {
-      return transport.request(
-        'POST',
-        '/admin/suppliers/vuavia/refresh',
-        undefined,
-        { endpoint },
-        125000,
-      );
-    },
+    refreshVuavia: endpoints.refresh,
     async bindVuaviaReference(orderId, input) {
       if (!/^[a-f0-9-]{36}$/i.test(orderId))
         throw new AdminServerApiError('INVALID_ORDER_ID', 400, null);
@@ -76,5 +71,4 @@ export function createVuaviaAdminApi(transport: AdminServerTransport): VuaviaAdm
       );
     },
   };
-  return provider;
 }

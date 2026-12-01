@@ -10,6 +10,7 @@ import type {
 } from '@sumistore/contracts';
 import type { AdminQueryClient } from '../admin-query-client';
 import type { RequestOptions } from './request-options';
+import { buildQuerySuffix, createSupplierEndpointClient } from './supplier-endpoint-factory';
 
 export interface VuaviaDataProvider {
   getVuaviaStatus(options?: RequestOptions): Promise<VuaviaStatus>;
@@ -39,60 +40,40 @@ export interface VuaviaDataProvider {
 }
 
 export function createVuaviaDataProvider(client: AdminQueryClient): VuaviaDataProvider {
-  const provider: VuaviaDataProvider = {
-    async getVuaviaStatus(options) {
-      return client.request<VuaviaStatus>('suppliers/vuavia/status', {
-        signal: options?.signal,
-      });
+  const endpoints = createSupplierEndpointClient<
+    VuaviaStatus,
+    { snapshot: VuaviaReadSnapshot },
+    VuaviaPage<VuaviaProductMetadata>,
+    VuaviaPage<VuaviaOrderMetadata>
+  >(client, 'vuavia');
+
+  return {
+    getVuaviaStatus: endpoints.getStatus,
+    getVuaviaBalance: endpoints.getBalance,
+    getVuaviaProducts(query, options) {
+      return endpoints.getProducts(
+        {
+          page: query?.page,
+          size: query?.size,
+          q: query?.q || undefined,
+          categoryId: query?.categoryId,
+          sort: query?.sort || undefined,
+        },
+        options,
+      );
     },
-    async getVuaviaBalance(options) {
-      return client.request<{ snapshot: VuaviaReadSnapshot }>('suppliers/vuavia/balance', {
-        signal: options?.signal,
-      });
+    getVuaviaOrders(query, options) {
+      return endpoints.getOrders({ page: query?.page, size: query?.size }, options);
     },
-    async getVuaviaProducts(query, options) {
-      const sp = new URLSearchParams();
-      if (query?.page !== undefined) sp.set('page', String(query.page));
-      if (query?.size !== undefined) sp.set('size', String(query.size));
-      if (query?.q) sp.set('q', query.q);
-      if (query?.categoryId !== undefined) sp.set('categoryId', String(query.categoryId));
-      if (query?.sort) sp.set('sort', query.sort);
-      const qs = sp.toString() ? `?${sp.toString()}` : '';
-      return client.request<VuaviaPage<VuaviaProductMetadata>>(`suppliers/vuavia/products${qs}`, {
-        signal: options?.signal,
-      });
-    },
-    async getVuaviaOrders(query, options) {
-      const sp = new URLSearchParams();
-      if (query?.page !== undefined) sp.set('page', String(query.page));
-      if (query?.size !== undefined) sp.set('size', String(query.size));
-      const qs = sp.toString() ? `?${sp.toString()}` : '';
-      return client.request<VuaviaPage<VuaviaOrderMetadata>>(`suppliers/vuavia/orders${qs}`, {
-        signal: options?.signal,
-      });
-    },
-    async getVuaviaOrder(id, options) {
-      return client.request<VuaviaOrderMetadata>(`suppliers/vuavia/orders/${id}`, {
-        signal: options?.signal,
-      });
-    },
-    async getVuaviaReconciliation(query, options) {
-      const sp = new URLSearchParams();
-      if (query?.page !== undefined) sp.set('page', String(query.page));
-      if (query?.size !== undefined) sp.set('size', String(query.size));
-      const qs = sp.toString() ? `?${sp.toString()}` : '';
+    getVuaviaOrder: (id, options) => endpoints.getOrder<VuaviaOrderMetadata>(id, options),
+    getVuaviaReconciliation(query, options) {
+      const qs = buildQuerySuffix({ page: query?.page, size: query?.size });
       return client.request<VuaviaReconciliation[]>(`suppliers/vuavia/reconciliation${qs}`, {
         signal: options?.signal,
       });
     },
-    async refreshVuavia(endpoint, options) {
-      return client.request<{ snapshot: VuaviaReadSnapshot }>('suppliers/vuavia/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ endpoint }),
-        signal: options?.signal,
-      });
-    },
-    async bindVuaviaReference(orderId, input, options) {
+    refreshVuavia: endpoints.refresh,
+    bindVuaviaReference(orderId, input, options) {
       return client.request<{ orderId: string; supplierOrderId: string; supplierPosts: 0 }>(
         `suppliers/vuavia/reconciliation/${orderId}/reference`,
         {
@@ -103,5 +84,4 @@ export function createVuaviaDataProvider(client: AdminQueryClient): VuaviaDataPr
       );
     },
   };
-  return provider;
 }
