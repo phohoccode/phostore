@@ -228,10 +228,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
             : 'Thông tin tồn kho đang được cập nhật. Bạn vui lòng thử lại sau hoặc liên hệ qua Telegram để kiểm tra nhanh.'}
         </p>
         <div>
-          <SupportContactLinks
-            telegramUrl={telegramInquiryUrl}
-            telegramLabel="Liên hệ qua Telegram @phohoccode"
-          />
+          <SupportContactLinks telegramUrl={telegramInquiryUrl} />
         </div>
       </div>
     );

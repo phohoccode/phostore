@@ -258,11 +258,7 @@ export function PolicyLayout({
                   hãy liên hệ với chúng tôi:
                 </p>
                 <div>
-                  <SupportContactLinks
-                    telegramLabel="Nhắn tin Telegram @phohoccode"
-                    className="w-full"
-                    telegramClassName="flex-1"
-                  />
+                  <SupportContactLinks className="w-full" />
                 </div>
               </div>
             </aside>

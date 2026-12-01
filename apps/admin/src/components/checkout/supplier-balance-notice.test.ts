@@ -34,7 +34,7 @@ test('SupplierBalanceNotice renders inline alert for SUPPLIER_BALANCE_INSUFFICIE
 
   assert.match(html, /Sản phẩm tạm thời chưa thể thanh toán/);
   assert.match(html, /Sản phẩm này tạm thời chưa thể thanh toán tự động/);
-  assert.match(html, /Liên hệ Telegram/);
+  assert.match(html, />Telegram</);
   assert.match(html, /href="https:\/\/t\.me\/phohoccode"/);
   assert.match(html, /target="_blank"/);
   assert.match(html, /rel="noopener noreferrer"/);
@@ -58,7 +58,7 @@ test('SupplierBalanceNotice renders inline alert for SUPPLIER_BALANCE_UNAVAILABL
   assert.match(html, /Tạm thời chưa đặt mua được sản phẩm/);
   assert.match(html, /Vui lòng thử lại sau hoặc liên hệ hỗ trợ/);
   assert.match(html, /Thử lại/);
-  assert.match(html, /Liên hệ Telegram/);
+  assert.match(html, />Telegram</);
   assert.match(html, /href="https:\/\/t\.me\/phohoccode"/);
 });
 
@@ -89,7 +89,7 @@ test('SupplierBalanceNotice in modal mode renders accessible dialog structure wi
   assert.match(html, /role="alertdialog"/);
   assert.match(html, /aria-modal="true"/);
   assert.match(html, /Sản phẩm tạm thời chưa thể thanh toán/);
-  assert.match(html, /Liên hệ Telegram/);
+  assert.match(html, />Telegram</);
   assert.match(html, /href="https:\/\/t\.me\/phohoccode"/);
   assert.match(html, /Đóng/);
 });

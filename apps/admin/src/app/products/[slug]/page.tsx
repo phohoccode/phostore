@@ -14,7 +14,7 @@ import {
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductPurchaseActions } from '@/components/storefront/product-purchase-actions';
-import { ProductDescription } from '@/components/storefront/product-description';
+import { ExpandableProductDescription } from '@/components/storefront/expandable-product-description';
 import { ProductGallery } from '@/components/storefront/product-gallery';
 import { CatalogAutoRefresh } from '@/components/storefront/catalog-auto-refresh';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
@@ -265,7 +265,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               {/* Markdown Description Renderer (Safe, GFM, responsive code/table) */}
               {product.description ? (
                 <div className="prose prose-slate max-w-none">
-                  <ProductDescription content={product.description} />
+                  <ExpandableProductDescription content={product.description} />
                 </div>
               ) : (
                 <div className="py-8 text-center text-xs text-slate-400">

@@ -23,7 +23,6 @@ import {
   Package,
   HelpCircle,
   FileText,
-  Send,
 } from 'lucide-react';
 import { usePaymentStatus } from '@/lib/use-payment-status';
 import { useCart } from '@/lib/cart-context';
@@ -617,9 +616,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             </button>
             <SupportContactLinks
               telegramUrl={telegramSupportUrl}
-              telegramLabel="Hỗ trợ Telegram"
               className="flex-1 justify-center"
-              telegramClassName="flex-1 px-5"
             />
           </div>
         </div>
@@ -649,18 +646,10 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <span>Tạo lại thanh toán mới</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <div className="inline-flex flex-1 items-center justify-center gap-2">
-              <a
-                href={telegramSupportUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="control inline-flex flex-1 items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-              >
-                <Send className="h-3.5 w-3.5 text-[#2AABEE]" />
-                <span>Hỗ trợ trực tiếp</span>
-              </a>
-              <SupportContactLinks showTelegram={false} />
-            </div>
+            <SupportContactLinks
+              telegramUrl={telegramSupportUrl}
+              className="flex-1 justify-center"
+            />
           </div>
         </div>
       )}

@@ -58,10 +58,8 @@ export function StorefrontFooter() {
               <div>
                 <SupportContactLinks
                   telegramUrl={legalConfig.telegramSupportUrl}
-                  telegramLabel={`Hỗ trợ Telegram ${legalConfig.telegramSupportUsername}`}
                   facebookUrl={legalConfig.facebookUrl}
                   zaloUrl={legalConfig.zaloUrl}
-                  telegramClassName="px-3.5"
                 />
               </div>
 

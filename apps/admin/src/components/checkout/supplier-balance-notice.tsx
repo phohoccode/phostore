@@ -60,7 +60,7 @@ export function SupplierBalanceNotice({
   const renderActions = (isModalLayout = false) => (
     <div
       className={`flex flex-wrap items-center gap-2.5 pt-2 ${
-        isModalLayout ? 'justify-end w-full' : ''
+        isModalLayout ? 'justify-between w-full' : ''
       }`}
     >
       {/* Primary Action: Telegram Support + optional Facebook & Zalo env links */}

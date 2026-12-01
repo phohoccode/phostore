@@ -12,6 +12,7 @@ import {
   cleanProductDescription,
 } from './product-description';
 import { ProductDescription } from '@/components/storefront/product-description';
+import { ExpandableProductDescription } from '@/components/storefront/expandable-product-description';
 import { ProductInfoAccordion } from '@/components/customer/ProductInfoAccordion';
 
 test('isStandardMarkdown correctly detects Markdown vs plain text', () => {
@@ -347,4 +348,25 @@ test('cleanProductDescription normalizes linebreaks, trims, strips HTML, collaps
     cleanProductDescription(excessiveSpacing),
     '# Header\n\n- Item 1\n\n- Item 2',
   );
+});
+
+test('ExpandableProductDescription omits toggle for short content and renders collapsed toggle for long content', () => {
+  const shortHtml = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(ExpandableProductDescription, {
+      content: 'Mô tả ngắn gọn của sản phẩm chính hãng.',
+    }),
+  );
+  assert.match(shortHtml, /Mô tả ngắn gọn của sản phẩm chính hãng/);
+  assert.equal(shortHtml.includes('Xem thêm'), false);
+  assert.equal(shortHtml.includes('max-height:320px'), false);
+
+  const longLines = Array.from({ length: 14 }, (_, i) => `- Quyền lợi số ${i + 1}`).join('\n');
+  const longHtml = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(ExpandableProductDescription, {
+      content: longLines,
+    }),
+  );
+  assert.match(longHtml, /max-height:320px/);
+  assert.match(longHtml, /aria-expanded="false"/);
+  assert.match(longHtml, />Xem thêm</);
 });

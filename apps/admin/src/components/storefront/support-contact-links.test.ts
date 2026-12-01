@@ -24,9 +24,9 @@ test('getSupportSocialLinks reads Facebook, Zalo, and Telegram URLs from env var
   };
 
   try {
-    process.env.NEXT_PUBLIC_TELEGRAM_SUPPORT_URL = 'https://t.me/phohoccode';
-    process.env.NEXT_PUBLIC_FACEBOOK_URL = 'https://facebook.com/phohehehe.04';
-    process.env.NEXT_PUBLIC_ZALO_URL = 'https://zalo.me/0789648381';
+    process.env.NEXT_PUBLIC_TELEGRAM_SUPPORT_URL = 'https://t.me/phohoccode_env';
+    process.env.NEXT_PUBLIC_FACEBOOK_URL = 'https://facebook.com/phostore.page';
+    process.env.NEXT_PUBLIC_ZALO_URL = 'https://zalo.me/0912345678';
 
     assert.deepEqual(getSupportSocialLinks(), {
       telegramUrl: 'https://t.me/phohoccode_env',
@@ -64,10 +64,14 @@ test('SupportContactLinks, SupplierBalanceNotice modal, and StorefrontFooter ren
     process.env.NEXT_PUBLIC_ZALO_URL = 'https://zalo.me/84901234567';
 
     const linksHtml = renderToStaticMarkup(React.createElement(SupportContactLinks));
+    assert.match(linksHtml, /flex-nowrap/);
     assert.match(linksHtml, /href="https:\/\/t\.me\/phohoccode"/);
+    assert.match(linksHtml, /hidden sm:inline">Telegram</);
     assert.match(linksHtml, /href="https:\/\/fb\.com\/phostore\.vn"/);
+    assert.match(linksHtml, /hidden sm:inline">Facebook</);
     assert.match(linksHtml, /aria-label="Liên hệ qua Facebook"/);
     assert.match(linksHtml, /href="https:\/\/zalo\.me\/84901234567"/);
+    assert.match(linksHtml, /hidden sm:inline">Zalo</);
     assert.match(linksHtml, /aria-label="Liên hệ qua Zalo"/);
 
     const modalHtml = renderToStaticMarkup(
@@ -78,7 +82,9 @@ test('SupportContactLinks, SupplierBalanceNotice modal, and StorefrontFooter ren
         onClose: () => {},
       }),
     );
-    assert.match(modalHtml, /Liên hệ Telegram/);
+    assert.match(modalHtml, />Telegram</);
+    assert.match(modalHtml, />Facebook</);
+    assert.match(modalHtml, />Zalo</);
     assert.match(modalHtml, /href="https:\/\/fb\.com\/phostore\.vn"/);
     assert.match(modalHtml, /href="https:\/\/zalo\.me\/84901234567"/);
 

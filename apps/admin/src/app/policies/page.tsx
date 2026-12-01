@@ -177,10 +177,7 @@ export default function PoliciesIndexPage() {
               </p>
             </div>
             <div>
-              <SupportContactLinks
-                telegramLabel="Liên hệ Telegram @phohoccode"
-                telegramClassName="px-5 shrink-0"
-              />
+              <SupportContactLinks className="shrink-0" />
             </div>
           </div>
         </div>

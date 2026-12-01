@@ -58,9 +58,9 @@ export function SupportContactLinks({
   telegramUrl,
   facebookUrl,
   zaloUrl,
-  telegramLabel = 'Liên hệ Telegram',
+  telegramLabel = 'Telegram',
   showTelegram = true,
-  showLabels = false,
+  showLabels = true,
   size = 'md',
   className,
   telegramClassName,
@@ -73,27 +73,36 @@ export function SupportContactLinks({
 
   const buttonHeightClass = size === 'sm' ? 'control-compact' : 'control';
   const iconButtonClass = size === 'sm' ? 'control-icon-compact' : 'control-icon';
-  const iconClass = size === 'sm' ? 'h-3.5 w-3.5 shrink-0' : 'h-4 w-4 shrink-0';
+  const iconClass = 'h-3.5 w-3.5 shrink-0';
+  const sharedLabelButtonClass = cn(
+    buttonHeightClass,
+    size === 'sm'
+      ? 'w-[var(--control-compact-height)] px-0 sm:w-auto sm:gap-1.5 sm:px-3'
+      : 'w-[var(--control-height)] px-0 sm:w-auto sm:gap-2 sm:px-3.5',
+    'inline-flex shrink-0 items-center justify-center whitespace-nowrap text-xs font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2',
+  );
 
   if (!showTelegram && !links.facebookUrl && !links.zaloUrl) {
     return null;
   }
 
   return (
-    <div className={cn('inline-flex flex-wrap items-center gap-2', className)}>
+    <div className={cn('inline-flex flex-nowrap items-center gap-2', className)}>
       {showTelegram && (
         <a
           href={links.telegramUrl}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label={`Liên hệ qua ${telegramLabel}`}
+          title={`Liên hệ qua ${telegramLabel}`}
           className={cn(
-            buttonHeightClass,
-            'inline-flex items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500',
+            sharedLabelButtonClass,
+            'bg-[#2AABEE] hover:bg-[#229ED9] focus-visible:ring-sky-500',
             telegramClassName,
           )}
         >
-          <Send className="h-3.5 w-3.5 shrink-0" />
-          <span>{telegramLabel}</span>
+          <Send className={iconClass} />
+          <span className="hidden sm:inline">{telegramLabel}</span>
         </a>
       )}
 
@@ -105,12 +114,17 @@ export function SupportContactLinks({
           aria-label="Liên hệ qua Facebook"
           title="Liên hệ qua Facebook"
           className={cn(
-            showLabels ? `${buttonHeightClass} gap-1.5 px-3` : iconButtonClass,
-            'inline-flex items-center justify-center bg-[#1877F2] text-xs font-semibold text-white hover:bg-[#166FE5] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+            showLabels
+              ? sharedLabelButtonClass
+              : cn(
+                  iconButtonClass,
+                  'inline-flex shrink-0 items-center justify-center text-xs font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2',
+                ),
+            'bg-[#1877F2] hover:bg-[#166FE5] focus-visible:ring-blue-500',
           )}
         >
           <FacebookIcon className={iconClass} />
-          {showLabels && <span>Facebook</span>}
+          {showLabels && <span className="hidden sm:inline">Facebook</span>}
         </a>
       )}
 
@@ -122,12 +136,17 @@ export function SupportContactLinks({
           aria-label="Liên hệ qua Zalo"
           title="Liên hệ qua Zalo"
           className={cn(
-            showLabels ? `${buttonHeightClass} gap-1.5 px-3` : iconButtonClass,
-            'inline-flex items-center justify-center bg-[#0068FF] text-xs font-semibold text-white hover:bg-[#005CE6] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+            showLabels
+              ? sharedLabelButtonClass
+              : cn(
+                  iconButtonClass,
+                  'inline-flex shrink-0 items-center justify-center text-xs font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2',
+                ),
+            'bg-[#0068FF] hover:bg-[#005CE6] focus-visible:ring-blue-500',
           )}
         >
           <ZaloIcon className={iconClass} />
-          {showLabels && <span>Zalo</span>}
+          {showLabels && <span className="hidden sm:inline">Zalo</span>}
         </a>
       )}
     </div>
