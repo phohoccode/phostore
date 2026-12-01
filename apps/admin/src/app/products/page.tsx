@@ -325,7 +325,7 @@ export default function CatalogProductsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-200 pt-6 text-xs text-slate-500">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500">
               <div>
                 Trang <span className="font-bold text-slate-800">{page}</span> trên{' '}
                 <span className="font-bold text-slate-800">{totalPages}</span>

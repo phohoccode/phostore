@@ -195,17 +195,17 @@ export function CustomerWalletRefundTab({
           <form onSubmit={handleOpenConfirm} className="space-y-4">
             {/* Field 1: Order ID (UUID) */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="refund-order-id"
-                  className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                  className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 min-w-0"
                 >
                   Mã đơn hàng (SS... hoặc UUID 36 ký tự) <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
                   onClick={handlePasteClipboard}
-                  className="control-text inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  className="control-text inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0"
                 >
                   {pastedFeedback ? (
                     <>
@@ -250,7 +250,7 @@ export function CustomerWalletRefundTab({
 
             {/* Field 2: Reason */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="refund-reason"
                   className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
@@ -284,9 +284,9 @@ export function CustomerWalletRefundTab({
               <button
                 type="submit"
                 disabled={!isFormValid || isSubmitting}
-                className="control w-full bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-bold text-white transition disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2"
+                className="control !h-auto min-h-[2.75rem] py-2 px-3 w-full bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-bold text-white transition disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2 text-center"
               >
-                <RotateCcw className="h-4 w-4" />
+                <RotateCcw className="h-4 w-4 shrink-0" />
                 <span>Xác nhận hoàn tiền vào ví khách hàng</span>
               </button>
             </div>
@@ -355,9 +355,9 @@ export function CustomerWalletRefundTab({
         isLoading={isSubmitting}
         details={
           <div className="space-y-2 text-xs">
-            <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500">Mã đơn hàng:</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-1 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 shrink-0">Mã đơn hàng:</span>
+              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 break-all">
                 {cleanOrderId}
               </span>
             </div>

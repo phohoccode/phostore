@@ -291,7 +291,7 @@ export function WalletTopupModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="wallet-topup-title"
-          className="relative z-10 w-full max-w-lg rounded-none bg-white border border-slate-200/90 p-6 sm:p-7 max-h-[92vh] overflow-y-auto font-sans animate-dialog-modal flex flex-col"
+          className="relative z-10 w-full max-w-lg rounded-none bg-white border border-slate-200/90 p-4 sm:p-6 max-h-[92vh] overflow-y-auto font-sans animate-dialog-modal flex flex-col"
         >
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -335,7 +335,7 @@ export function WalletTopupModal({
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Chọn nhanh mệnh giá
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {PRESET_AMOUNTS.map((preset) => {
                   const isSelected = amountVnd === preset;
                   return (
@@ -343,7 +343,7 @@ export function WalletTopupModal({
                       key={preset}
                       type="button"
                       onClick={() => handleSelectPreset(preset)}
-                      className={`control border px-3 text-xs font-bold transition justify-center ${
+                      className={`control border px-2 sm:px-3 text-xs font-bold transition justify-center ${
                         isSelected
                           ? 'border-brand-600 bg-brand-50 text-brand-700'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
@@ -471,12 +471,12 @@ export function WalletTopupModal({
 
                 {/* Expired alert */}
                 {isExpired && !isReconcile && (
-                  <div className="rounded-none bg-slate-100 border-l-2 border-slate-400 p-3.5 text-xs text-slate-700 flex items-center justify-between">
+                  <div className="rounded-none bg-slate-100 border-l-2 border-slate-400 p-3.5 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
                     <span>Mã thanh toán này đã hết hạn hiệu lực.</span>
                     <button
                       type="button"
                       onClick={() => setStep('input')}
-                      className="control-text font-bold text-brand-600 hover:underline ml-2 justify-center"
+                      className="control-text font-bold text-brand-600 hover:underline justify-center shrink-0"
                     >
                       Tạo mã mới
                     </button>

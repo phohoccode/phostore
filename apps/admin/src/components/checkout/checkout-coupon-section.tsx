@@ -137,8 +137,8 @@ export function CheckoutCouponSection({
       ) : (
         /* Coupon Input Form */
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="relative flex-1 min-w-0">
               <input
                 id="checkout-coupon-input"
                 type="text"

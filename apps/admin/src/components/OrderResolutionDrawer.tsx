@@ -304,7 +304,7 @@ function OrderResolutionSession({
         type="button"
         disabled={actionLoading !== null}
         onClick={(e) => triggerFooterAction(id, e.currentTarget)}
-        className={`control px-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap ${variantClass} ${extraClass}`}
+        className={`control px-2.5 sm:px-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap ${variantClass} ${extraClass}`}
       >
         {isBusy && <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />}
         {!isBusy && id === 'RECORD_MANUAL_REFUND' && (
@@ -312,7 +312,7 @@ function OrderResolutionSession({
         )}
         {!isBusy && id === 'REFUNDED' && <ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
         {!isBusy && id === 'RETRY_DELIVERY' && <RefreshCw className="w-3.5 h-3.5 shrink-0" />}
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
       </button>
     );
   };
@@ -900,9 +900,9 @@ function OrderResolutionSession({
             </div>
 
             {/* Mobile Footer Row (< sm): 1 Primary CTA + Overflow "Thao tác khác" + Close */}
-            <div className="flex sm:hidden items-center gap-2">
+            <div className="flex flex-wrap sm:hidden items-center gap-2">
               {actionPlan.primaryAction ? (
-                renderFooterActionButton(actionPlan.primaryAction, 'primary', 'flex-1 min-w-0')
+                renderFooterActionButton(actionPlan.primaryAction, 'primary', 'flex-1 min-w-[130px]')
               ) : resolution ? (
                 <Link
                   href={fulfillmentHref}

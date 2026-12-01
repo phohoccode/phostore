@@ -110,9 +110,9 @@ export default async function CustomerHomePage() {
           <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
             {/* Category Quick Tabs */}
             {categories.length > 0 && (
-              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-                  <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline">
+              <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs min-w-0 flex-1">
+                  <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline whitespace-nowrap">
                     Danh mục:
                   </span>
                   <Link
@@ -144,8 +144,8 @@ export default async function CustomerHomePage() {
             )}
 
             {/* Products Grid Header */}
-            <div className="flex items-center justify-between gap-4">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+              <div className="min-w-0">
                 <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900">
                   Sản phẩm nổi bật & Mới nhất
                 </h2>

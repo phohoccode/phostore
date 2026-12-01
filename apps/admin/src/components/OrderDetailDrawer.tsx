@@ -276,8 +276,8 @@ export function OrderDetailDrawer({
           <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
             {/* Mobile Drag Handle Indicator */}
             <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2.5 sm:hidden shrink-0" />
-            <div className="flex items-center justify-between w-full">
-              <div>
+            <div className="flex items-start justify-between gap-2 w-full">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Chi tiết đơn hàng</h3>
                   <ChannelBadge channel={order.channel} />
@@ -287,7 +287,7 @@ export function OrderDetailDrawer({
                     <OrderStatusBadge status={order.status} />
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-mono font-medium text-slate-700 dark:text-slate-300">{order.publicCode}</span>
                   <button
                     type="button"
@@ -393,19 +393,19 @@ export function OrderDetailDrawer({
                     Thông tin sản phẩm & thanh toán
                   </h4>
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between items-start pb-2 border-b border-slate-100 dark:border-slate-800">
-                      <div>
-                        <div className="font-medium text-slate-800 dark:text-slate-200">{order.productTitle}</div>
+                    <div className="flex flex-wrap justify-between items-start gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-slate-800 dark:text-slate-200 break-words">{order.productTitle}</div>
                         <div className="text-slate-400 dark:text-slate-500 text-[11px]">Số lượng: {order.quantity}</div>
                       </div>
-                      <div className="text-right">
-                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                      <div className="text-right shrink-0">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 tabular-nums">
                           {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-[11px]">
                       <div>
                         <span className="text-slate-400 dark:text-slate-500">Kênh bán hàng:</span>
                         <div className="mt-1">
@@ -456,7 +456,7 @@ export function OrderDetailDrawer({
                           {formatDateTimeVi(order.updatedAt || order.createdAt)}
                         </p>
                       </div>
-                      <div className="col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div className="sm:col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <span className="text-slate-400 dark:text-slate-500 block">
                             ID đơn hàng (UUID 36 ký tự):
@@ -479,7 +479,7 @@ export function OrderDetailDrawer({
                         </button>
                       </div>
                       {(order.errorReason || order.safeReasonCode) && (
-                        <div className="col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <div className="sm:col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                           <span className="text-slate-400 dark:text-slate-500">Ghi nhận:</span>
                           <p className="font-medium text-amber-800 dark:text-amber-400 mt-0.5">
                             {domainReasonLabel(order.errorReason ?? order.safeReasonCode ?? '')}
@@ -676,24 +676,24 @@ export function OrderDetailDrawer({
                     Thông tin người mua
                   </h4>
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 dark:text-slate-500">
+                    <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1">
+                      <span className="text-slate-400 dark:text-slate-500 shrink-0">
                         {order.channel === 'WEBSITE' ? 'Tài khoản người mua:' : 'Tên hiển thị:'}
                       </span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                      <span className="font-medium text-slate-800 dark:text-slate-200 break-all min-w-0">
                         {order.customerLabel || '—'}
                       </span>
                     </div>
                     {order.customerTgId ? (
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-400 dark:text-slate-500">Mã định danh Telegram:</span>
-                        <code className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-none text-slate-700 dark:text-slate-300">
+                      <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1">
+                        <span className="text-slate-400 dark:text-slate-500 shrink-0">Mã định danh Telegram:</span>
+                        <code className="font-mono text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-none text-slate-700 dark:text-slate-300 break-all">
                           {order.customerTgId}
                         </code>
                       </div>
                     ) : (
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-400 dark:text-slate-500">Định danh Telegram:</span>
+                      <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1">
+                        <span className="text-slate-400 dark:text-slate-500 shrink-0">Định danh Telegram:</span>
                         <span className="text-slate-400 dark:text-slate-500 italic text-[11px]">
                           {order.channel === 'WEBSITE'
                             ? 'Không áp dụng (kênh Website)'

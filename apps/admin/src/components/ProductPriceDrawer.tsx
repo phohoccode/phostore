@@ -242,22 +242,24 @@ export function ProductPriceDrawer({
 
                   {/* Supplier Cost Reference Box (Admin Only) */}
                   <div className="p-3.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                        <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                        Giá vốn nhập từ{' '}
-                        {product.supplierId === 'vuavia'
-                          ? 'Vuavia'
-                          : product.supplierId === 'canboso'
-                            ? 'CanBoSo'
-                            : 'SumiStore'}
-                        :
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0">
+                        <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                        <span>
+                          Giá vốn nhập từ{' '}
+                          {product.supplierId === 'vuavia'
+                            ? 'Vuavia'
+                            : product.supplierId === 'canboso'
+                              ? 'CanBoSo'
+                              : 'SumiStore'}
+                          :
+                        </span>
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 shrink-0">
                         {formatCurrencyVnd(cost, 'Chưa xác định')}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 gap-2">
+                    <div className="flex flex-wrap items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 gap-2">
                       <span className="text-slate-500 dark:text-slate-400">
                         Tồn kho khả dụng từ nguồn:
                       </span>
@@ -762,13 +764,13 @@ export function ProductPriceDrawer({
 
                   {/* Product Description */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <label
                         htmlFor="desc-input"
-                        className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5"
+                        className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5 min-w-0"
                       >
-                        <FileText className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                        Mô tả chi tiết quyền lợi & bảo hành
+                        <FileText className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                        <span>Mô tả chi tiết quyền lợi & bảo hành</span>
                       </label>
                       <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium shrink-0">
                         {description.length.toLocaleString('vi-VN')} / 10.000 ký tự
@@ -804,10 +806,10 @@ export function ProductPriceDrawer({
                   </div>
 
                   {/* Active / Publish Toggle */}
-                  <div className="p-3.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <div>
+                  <div className="p-3.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                        <Power className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+                        <Power className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                         Trạng thái mở bán
                       </span>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -820,7 +822,7 @@ export function ProductPriceDrawer({
                     <button
                       type="button"
                       onClick={() => setStatus(status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE')}
-                      className={`control px-3 text-xs font-semibold transition-colors justify-center ${
+                      className={`control px-3 text-xs font-semibold transition-colors justify-center shrink-0 ${
                         status === 'ACTIVE'
                           ? 'bg-emerald-600 text-white'
                           : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -832,7 +834,7 @@ export function ProductPriceDrawer({
 
                   {/* Dirty warning notice if user changed values */}
                   {isDirty && (
-                    <div className="p-2.5 rounded-none bg-slate-100 dark:bg-slate-800/80 text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between">
+                    <div className="p-2.5 rounded-none bg-slate-100 dark:bg-slate-800/80 text-[11px] text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
                       <span>Bạn có thay đổi chưa lưu.</span>
                       <button
                         type="button"

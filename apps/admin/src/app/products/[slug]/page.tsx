@@ -99,31 +99,31 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4 sm:py-8 space-y-8 sm:space-y-12">
-          {/* Breadcrumb Navigation - Compact & scrollable on mobile */}
+          {/* Breadcrumb Navigation - Compact & safely truncated on mobile */}
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-none py-1"
+            className="flex items-center gap-1.5 text-xs text-slate-500 min-w-0 py-1"
           >
-            <Link href="/" className="hover:text-slate-800 transition shrink-0">
+            <Link href="/" className="hover:text-slate-800 transition shrink-0 whitespace-nowrap">
               Trang chủ
             </Link>
-            <span className="text-slate-300">/</span>
-            <Link href="/products" className="hover:text-slate-800 transition shrink-0">
+            <span className="text-slate-300 shrink-0">/</span>
+            <Link href="/products" className="hover:text-slate-800 transition shrink-0 whitespace-nowrap">
               Sản phẩm
             </Link>
             {product.category && (
               <>
-                <span className="text-slate-300">/</span>
+                <span className="text-slate-300 shrink-0">/</span>
                 <Link
                   href={`/products?category=${encodeURIComponent(product.category.slug)}`}
-                  className="hover:text-slate-800 transition truncate max-w-[120px] sm:max-w-none shrink-0"
+                  className="hover:text-slate-800 transition truncate max-w-[100px] sm:max-w-none shrink-0"
                 >
                   {product.category.name}
                 </Link>
               </>
             )}
-            <span className="text-slate-300">/</span>
-            <span className="text-brand-600 font-semibold truncate max-w-[140px] sm:max-w-[240px] shrink-0">
+            <span className="text-slate-300 shrink-0">/</span>
+            <span className="text-brand-600 font-semibold truncate min-w-0 flex-1 sm:flex-initial sm:max-w-[280px]">
               {product.title}
             </span>
           </nav>
@@ -155,7 +155,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               </h1>
 
               {/* Price Box in Flat UI with Integrated Real Inventory Status */}
-              <div className="rounded-none bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4">
+              <div className="rounded-none bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4">
                 <div>
                   <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
                     Giá niêm yết

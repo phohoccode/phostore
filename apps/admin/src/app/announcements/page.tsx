@@ -129,7 +129,7 @@ export default function AnnouncementsPage() {
 
       <main className="relative overflow-hidden flex-1 w-full">
         <MagicDotBackground preset="compact" surface="auto" />
-        <div className="relative z-[1] max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+        <div className="relative z-[1] max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <Link href="/" className="hover:text-slate-800 dark:hover:text-slate-200 transition-colors">

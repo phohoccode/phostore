@@ -359,21 +359,21 @@ export function CartView() {
                         <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                         <span>Có đơn hàng đang chờ thanh toán</span>
                       </div>
-                      <div className="flex items-center gap-2 self-end justify-between sm:w-auto w-full sm:self-auto">
+                      <div className="flex flex-wrap items-center gap-2 justify-between sm:justify-end w-full sm:w-auto">
                         <button
                           type="button"
                           onClick={() => handleCheckoutSingle(item.productId)}
-                          className="control-text text-xs text-slate-500 hover:text-slate-800 underline px-1 justify-center"
+                          className="control-text text-xs text-slate-500 hover:text-slate-800 underline px-1 justify-center shrink-0"
                         >
                           Tạo đơn mới
                         </button>
                         <Link
                           href={`/checkout/${checkoutDraft.paymentToken}`}
-                          className="control inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                          className="control !h-auto min-h-[2.75rem] py-2 inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 text-center"
                         >
-                          <QrCode className="h-3.5 w-3.5" />
-                          <span>Xem đơn đang chờ thanh toán</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          <QrCode className="h-3.5 w-3.5 shrink-0" />
+                          <span>Xem đơn chờ thanh toán</span>
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                         </Link>
                       </div>
                     </div>
@@ -498,14 +498,14 @@ export function CartView() {
               )}
 
               {/* Total Cart Reference Value */}
-              <div className="pt-3 border-t border-slate-200/80 flex items-baseline justify-between">
-                <div>
+              <div className="pt-3 border-t border-slate-200/80 flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0">
                   <span className="block text-sm font-bold text-slate-900">
                     Tổng giá trị giỏ hàng:
                   </span>
                   <span className="text-[11px] text-slate-400">Giá trị tham khảo toàn bộ giỏ</span>
                 </div>
-                <span className="text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
+                <span className="text-xl sm:text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
                   {formatVnd(displayTotalVnd)}
                 </span>
               </div>

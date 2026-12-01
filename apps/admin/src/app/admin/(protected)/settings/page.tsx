@@ -453,30 +453,30 @@ export default function SettingsPage() {
         />
 
         {/* Settings Navigation Tabs */}
-        <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto scrollbar-none">
           <button
             type="button"
             onClick={() => setActiveTab('system')}
-            className={`control-tab inline-flex items-center gap-2 px-4 text-xs font-semibold border-b-2 transition-colors -mb-px ${
+            className={`control-tab inline-flex items-center gap-2 px-3 sm:px-4 text-xs font-semibold border-b-2 transition-colors -mb-px whitespace-nowrap shrink-0 ${
               activeTab === 'system'
                 ? 'border-brand-500 text-brand-700 dark:text-brand-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <Sliders className="w-4 h-4" />
+            <Sliders className="w-4 h-4 shrink-0" />
             <span>Cài đặt chung</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('bot-content')}
-            className={`control-tab inline-flex items-center gap-2 px-4 text-xs font-semibold border-b-2 transition-colors -mb-px ${
+            className={`control-tab inline-flex items-center gap-2 px-3 sm:px-4 text-xs font-semibold border-b-2 transition-colors -mb-px whitespace-nowrap shrink-0 ${
               activeTab === 'bot-content'
                 ? 'border-brand-500 text-brand-700 dark:text-brand-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <Bot className="w-4 h-4" />
+            <Bot className="w-4 h-4 shrink-0" />
             <span>Nội dung Bot Telegram</span>
           </button>
         </div>

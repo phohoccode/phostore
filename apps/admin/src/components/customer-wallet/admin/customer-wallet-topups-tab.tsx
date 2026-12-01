@@ -174,13 +174,13 @@ export function CustomerWalletTopupsTab({
         <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
           <div className="h-11 bg-slate-50 dark:bg-slate-800/50" />
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="flex items-center justify-between p-4 gap-4">
-              <div className="h-4 w-28 rounded-none bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-24 rounded-none bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-20 rounded-none bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-20 rounded-none bg-slate-200 dark:bg-slate-800" />
+            <div key={i} className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between p-4 gap-3 sm:gap-4">
+              <div className="h-4 w-full sm:w-28 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-full sm:w-24 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="hidden sm:block h-4 w-20 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="hidden sm:block h-4 w-20 rounded-none bg-slate-200 dark:bg-slate-800" />
               <div className="skeleton-badge w-24 bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-28 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-24 sm:w-28 justify-self-end sm:justify-self-auto rounded-none bg-slate-200 dark:bg-slate-800" />
             </div>
           ))}
         </div>

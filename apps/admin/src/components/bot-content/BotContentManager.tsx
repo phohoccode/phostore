@@ -322,7 +322,7 @@ export function BotContentManager() {
 
       {/* Main Content */}
       {!isLoading && !error && botContent && (
-        <div className="space-y-6">
+        <div className={`space-y-6 ${hasUnsavedChanges ? 'pb-24' : ''}`}>
           {/* Top Sync Card */}
           <BotSyncCard
             commandsDto={botCommands}
@@ -333,37 +333,37 @@ export function BotContentManager() {
           />
 
           {/* Sub Navigation Tabs */}
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-1">
+            <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setActiveSubTab('commands')}
-                className={`control-tab inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
+                className={`control-tab inline-flex items-center gap-2 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 whitespace-nowrap shrink-0 ${
                   activeSubTab === 'commands'
                     ? 'border-brand-500 text-brand-600 dark:text-brand-400'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
-                <Terminal className="w-4 h-4" />
+                <Terminal className="w-4 h-4 shrink-0" />
                 <span>Lệnh Bot (9 lệnh)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveSubTab('messages')}
-                className={`control-tab inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
+                className={`control-tab inline-flex items-center gap-2 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 whitespace-nowrap shrink-0 ${
                   activeSubTab === 'messages'
                     ? 'border-brand-500 text-brand-600 dark:text-brand-400'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
-                <MessageSquare className="w-4 h-4" />
+                <MessageSquare className="w-4 h-4 shrink-0" />
                 <span>Tin nhắn & Câu chữ (21 mục)</span>
               </button>
             </div>
 
             {/* Quick Actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => loadData()}
@@ -403,16 +403,16 @@ export function BotContentManager() {
 
           {/* Sticky Unsaved Changes Save Bar */}
           {hasUnsavedChanges && (
-            <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-full max-w-2xl px-4 animate-slide-up">
-              <div className="p-3.5 sm:p-4 rounded-none bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 flex items-center justify-between gap-4">
+            <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-full max-w-2xl px-3 sm:px-4 animate-slide-up">
+              <div className="p-3 sm:p-4 rounded-none bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-2.5 h-2.5 rounded-none bg-amber-400 animate-pulse shrink-0" />
-                  <span className="text-xs sm:text-sm font-medium truncate">
+                  <span className="text-xs sm:text-sm font-medium">
                     Có <strong>{modifiedKeys.length}</strong> thay đổi chưa lưu
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
                   <button
                     type="button"
                     onClick={handleRevertAll}

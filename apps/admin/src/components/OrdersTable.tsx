@@ -607,8 +607,8 @@ export function OrdersTable({
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                       {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                     </span>

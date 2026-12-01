@@ -280,7 +280,7 @@ export function ProductPurchaseRequirements({
       {/* Customer Accounts Inputs for upgrade_account */}
       {needsAccounts && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <label className="block text-xs font-semibold text-slate-700">
               Danh sách tài khoản cần nâng cấp <span className="text-rose-500">*</span>
             </label>
@@ -293,8 +293,8 @@ export function ProductPurchaseRequirements({
             {Array.from({ length: quantity }, (_, idx) => {
               const val = inputs.customerAccounts?.[idx] || '';
               return (
-                <div key={idx} className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-slate-400 w-16 shrink-0 text-right">
+                <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                  <span className="text-[11px] font-semibold text-slate-500 sm:text-slate-400 sm:w-20 shrink-0 sm:text-right">
                     Tài khoản {idx + 1}:
                   </span>
                   <input
@@ -303,7 +303,7 @@ export function ProductPurchaseRequirements({
                     value={val}
                     onChange={(e) => handleAccountChange(idx, e.target.value)}
                     placeholder={`ID / Username / Email tài khoản ${idx + 1}`}
-                    className="form-field flex-1 px-3 border border-slate-200 bg-slate-50/50 hover:border-slate-300 text-xs text-slate-900 transition-colors"
+                    className="form-field w-full sm:flex-1 min-w-0 px-3 border border-slate-200 bg-slate-50/50 hover:border-slate-300 text-xs text-slate-900 transition-colors"
                   />
                 </div>
               );

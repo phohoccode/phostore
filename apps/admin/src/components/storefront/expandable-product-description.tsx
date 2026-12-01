@@ -97,7 +97,7 @@ export function ExpandableProductDescription({
             onClick={handleToggle}
             aria-expanded={expanded}
             aria-controls={contentId}
-            className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="control inline-flex items-center gap-1.5 bg-white px-4 text-xs font-semibold text-slate-700 hover:text-brand-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             {expanded ? (
               <>

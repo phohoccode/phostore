@@ -388,23 +388,23 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                   key={i}
                   className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between px-1"
                 >
-                  <div className="flex items-start gap-3.5">
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <div className="h-11 w-11 shrink-0 rounded-none bg-slate-200" />
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-48 rounded-none bg-slate-200" />
-                        <div className="skeleton-badge w-24 bg-slate-200" />
+                    <div className="space-y-2 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="h-4 w-32 sm:w-48 rounded-none bg-slate-200" />
+                        <div className="skeleton-badge w-20 sm:w-24 bg-slate-200" />
                       </div>
-                      <div className="flex items-center gap-2">
-                        <div className="h-3 w-20 rounded-none bg-slate-200" />
-                        <div className="h-3 w-16 rounded-none bg-slate-200" />
-                        <div className="h-4 w-24 rounded-none bg-slate-200" />
-                        <div className="h-3 w-28 rounded-none bg-slate-200" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="h-3 w-16 sm:w-20 rounded-none bg-slate-200" />
+                        <div className="h-3 w-12 sm:w-16 rounded-none bg-slate-200" />
+                        <div className="h-4 w-20 sm:w-24 rounded-none bg-slate-200" />
+                        <div className="h-3 w-20 sm:w-28 rounded-none bg-slate-200" />
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-4 self-end sm:self-center">
+                  <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto sm:self-center">
                     <div className="text-right space-y-1">
                       <div className="h-4 w-24 rounded-none bg-slate-200" />
                       <div className="h-2.5 w-16 rounded-none bg-slate-200" />
@@ -464,15 +464,15 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                     key={order.publicCode}
                     className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 hover:bg-slate-50/70 px-1 transition sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold text-sm border border-brand-200/80">
                         <Package className="h-5 w-5" />
                       </div>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/account/orders/${order.publicCode}`}
-                            className="text-sm font-bold text-slate-900 hover:text-brand-600 transition"
+                            className="text-sm font-bold text-slate-900 hover:text-brand-600 transition break-words"
                           >
                             {order.productTitle}
                           </Link>
@@ -499,8 +499,8 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 self-end sm:self-center">
-                      <div className="text-right">
+                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 w-full sm:w-auto sm:self-center shrink-0">
+                      <div className="text-left sm:text-right">
                         <span className="block text-sm font-bold text-slate-900 tabular-nums">
                           {formatVnd(order.amountVnd)}
                         </span>

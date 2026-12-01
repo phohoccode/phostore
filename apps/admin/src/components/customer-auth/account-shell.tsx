@@ -123,11 +123,11 @@ export function AccountShell({ children, title, description }: AccountShellProps
       </main>
 
       <footer className="border-t border-slate-200/80 bg-white py-6 text-center text-xs text-slate-500">
-        <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>
+        <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+          <p className="min-w-0">
             © {new Date().getFullYear()} PhoStore. Bản quyền nội dung & phần mềm thuộc PhoStore.
           </p>
-          <div className="flex items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-2 text-xs">
             <Link href="/" className="hover:text-slate-900 transition">
               Cửa hàng
             </Link>

@@ -426,8 +426,8 @@ export function CheckoutView() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-                <div className="text-right">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0">
+                <div className="text-left sm:text-right">
                   <span className="text-[11px] text-slate-400 block">Thành tiền</span>
                   <span className="text-sm sm:text-base font-bold text-brand-700 tabular-nums">
                     {formatVnd(item.priceVnd * item.quantity)}
@@ -436,11 +436,11 @@ export function CheckoutView() {
                 <button
                   type="button"
                   onClick={() => handleSelectSingleSKU(item.productId)}
-                  className="control inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="control !h-auto min-h-[2.75rem] py-2 inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-3.5 sm:px-4 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 text-center"
                 >
-                  <Zap className="h-3.5 w-3.5" />
+                  <Zap className="h-3.5 w-3.5 shrink-0" />
                   <span>Thanh toán riêng sản phẩm này</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 </button>
               </div>
             </div>
@@ -587,15 +587,15 @@ export function CheckoutView() {
                 </span>
                 <div className="space-y-1.5 text-xs">
                   {singleItem.purchaseInputs.customerEmail && (
-                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-none">
-                      <span className="text-slate-500">Email kích hoạt:</span>
-                      <span className="font-mono font-medium">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-slate-700 bg-slate-50 px-3 py-2 rounded-none">
+                      <span className="text-slate-500 shrink-0">Email kích hoạt:</span>
+                      <span className="font-mono font-medium break-all">
                         {singleItem.purchaseInputs.customerEmail}
                       </span>
                     </div>
                   )}
                   {singleItem.purchaseInputs.slotMonths && (
-                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-none">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-slate-700 bg-slate-50 px-3 py-2 rounded-none">
                       <span className="text-slate-500">Thời hạn gói:</span>
                       <span className="font-medium">
                         {singleItem.purchaseInputs.slotMonths} tháng
@@ -611,7 +611,7 @@ export function CheckoutView() {
                         {singleItem.purchaseInputs.customerAccounts.map((acc, i) => (
                           <div
                             key={i}
-                            className="font-mono text-[11px] text-slate-800 pl-2 border-l border-brand-300"
+                            className="font-mono text-[11px] text-slate-800 pl-2 border-l border-brand-300 break-all"
                           >
                             #{i + 1}: {acc}
                           </div>
@@ -761,8 +761,8 @@ export function CheckoutView() {
                   className="form-choice mt-1"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2.5">
-                    <Wallet className="h-4 w-4 text-brand-600" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Wallet className="h-4 w-4 text-brand-600 shrink-0" />
                     <span className="text-sm font-bold text-slate-900">Số dư ví</span>
                     {session?.authenticated && walletBalance !== null && (
                       <span className="inline-flex items-center h-5 text-xs font-semibold text-slate-700 bg-slate-100 px-2 rounded-none leading-none tabular-nums">
@@ -779,7 +779,7 @@ export function CheckoutView() {
                   {paymentMethod === 'WALLET' && (
                     <div className="mt-3 pt-3 border-t border-slate-200/80">
                       {!session?.authenticated ? (
-                        <div className="text-xs text-slate-600 flex items-center justify-between">
+                        <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
                           <span>Vui lòng đăng nhập để sử dụng số dư ví.</span>
                           <Link
                             href={`/login?returnUrl=${encodeURIComponent('/checkout')}`}
@@ -888,14 +888,14 @@ export function CheckoutView() {
                 <span className="font-semibold text-emerald-600">0 ₫ (Miễn phí)</span>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-baseline justify-between">
-                <div>
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0">
                   <span className="block text-sm font-bold text-slate-900">
                     Tổng tiền thanh toán:
                   </span>
                   <span className="text-[11px] text-slate-400">Giá đã xác nhận, không phát sinh thêm phí</span>
                 </div>
-                <span className="text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
+                <span className="text-xl sm:text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
                   {formatVnd(quote ? quote.totalVnd : finalTotalVnd)}
                 </span>
               </div>

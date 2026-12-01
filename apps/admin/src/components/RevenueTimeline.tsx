@@ -101,8 +101,8 @@ export function RevenueTimeline({
 
         {/* 3-Column Financial Stats Strip */}
         {(totalRevenue !== undefined || totalCost !== undefined || totalProfit !== undefined) && (
-          <div className="grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
-            <div className="min-w-0 pr-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] dark:divide-slate-800 py-2 sm:py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
+            <div className="min-w-0 py-2 sm:py-0 sm:pr-3">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Tổng thu khách
               </span>
@@ -113,7 +113,7 @@ export function RevenueTimeline({
                 />
               </span>
             </div>
-            <div className="min-w-0 px-3">
+            <div className="min-w-0 py-2 sm:py-0 sm:px-3">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Giá vốn ước tính
               </span>
@@ -125,7 +125,7 @@ export function RevenueTimeline({
                 />
               </span>
             </div>
-            <div className="min-w-0 pl-3">
+            <div className="min-w-0 pt-2 sm:pt-0 sm:pl-3">
               <div className="flex items-center gap-1">
                 <span className="text-[11px] text-emerald-800 dark:text-emerald-400 block truncate">
                   Lãi gộp

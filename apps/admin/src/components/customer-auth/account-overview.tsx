@@ -195,7 +195,7 @@ export function AccountOverview() {
       </div>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Thống kê tài khoản
           </h3>
@@ -345,22 +345,22 @@ export function AccountOverview() {
                   key={i}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 px-1"
                 >
-                  <div className="flex items-start sm:items-center gap-3">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                     <div className="h-10 w-10 shrink-0 rounded-none bg-slate-200" />
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-44 rounded-none bg-slate-200" />
-                        <div className="skeleton-badge w-20 bg-slate-200" />
+                    <div className="space-y-2 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="h-4 w-28 sm:w-44 rounded-none bg-slate-200" />
+                        <div className="skeleton-badge w-16 sm:w-20 bg-slate-200" />
                       </div>
-                      <div className="flex items-center gap-2">
-                        <div className="h-3 w-16 rounded-none bg-slate-200" />
-                        <div className="h-3 w-12 rounded-none bg-slate-200" />
-                        <div className="h-3.5 w-20 rounded-none bg-slate-200" />
-                        <div className="h-3 w-28 rounded-none bg-slate-200" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="h-3 w-14 sm:w-16 rounded-none bg-slate-200" />
+                        <div className="h-3 w-10 sm:w-12 rounded-none bg-slate-200" />
+                        <div className="h-3.5 w-16 sm:w-20 rounded-none bg-slate-200" />
+                        <div className="h-3 w-20 sm:w-28 rounded-none bg-slate-200" />
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 self-end sm:self-center">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto sm:self-center">
                     <div className="h-4 w-20 rounded-none bg-slate-200" />
                     <div className="control-compact w-16 bg-slate-200" />
                   </div>
