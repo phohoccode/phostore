@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShoppingCart, Send, ArrowRight, PackageX, Plus, Minus } from 'lucide-react';
+import { ShoppingCart, ArrowRight, PackageX, Plus, Minus } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useNotifications } from '@/lib/notifications';
@@ -12,6 +12,7 @@ import {
   checkoutPurchaseInputs,
 } from '@/lib/checkout-client';
 import { SupplierBalanceNotice } from '@/components/checkout/supplier-balance-notice';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import type { PublicCatalogProduct } from '@/lib/catalog-client';
 import {
   ProductPurchaseRequirements,
@@ -227,15 +228,10 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
             : 'Thông tin tồn kho đang được cập nhật. Bạn vui lòng thử lại sau hoặc liên hệ qua Telegram để kiểm tra nhanh.'}
         </p>
         <div>
-          <a
-            href={telegramInquiryUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="control inline-flex items-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>Liên hệ qua Telegram @phohoccode</span>
-          </a>
+          <SupportContactLinks
+            telegramUrl={telegramInquiryUrl}
+            telegramLabel="Liên hệ qua Telegram @phohoccode"
+          />
         </div>
       </div>
     );

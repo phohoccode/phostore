@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 
 export const metadata: Metadata = {
   title: 'Quy trình giải quyết tranh chấp & khiếu nại | PhoStore',
@@ -66,6 +67,7 @@ export default function ComplaintsPage() {
                 </a>
                 . Thời gian phản hồi thông thường trong vòng 15 - 30 phút.
               </p>
+              <SupportContactLinks showTelegram={false} showLabels={true} size="sm" />
             </div>
 
             <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-2">

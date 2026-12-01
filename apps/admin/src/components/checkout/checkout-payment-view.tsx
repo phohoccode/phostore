@@ -5,6 +5,7 @@ import { CheckoutPaymentSkeleton } from './checkout-skeletons';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import {
   CheckCircle2,
   Clock,
@@ -614,15 +615,12 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Kiểm tra lại</span>
             </button>
-            <a
-              href={telegramSupportUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="control inline-flex flex-1 items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>Hỗ trợ Telegram</span>
-            </a>
+            <SupportContactLinks
+              telegramUrl={telegramSupportUrl}
+              telegramLabel="Hỗ trợ Telegram"
+              className="flex-1 justify-center"
+              telegramClassName="flex-1 px-5"
+            />
           </div>
         </div>
       )}
@@ -651,15 +649,18 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <span>Tạo lại thanh toán mới</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <a
-              href={telegramSupportUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="control inline-flex flex-1 items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-            >
-              <Send className="h-3.5 w-3.5 text-[#2AABEE]" />
-              <span>Hỗ trợ trực tiếp</span>
-            </a>
+            <div className="inline-flex flex-1 items-center justify-center gap-2">
+              <a
+                href={telegramSupportUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="control inline-flex flex-1 items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <Send className="h-3.5 w-3.5 text-[#2AABEE]" />
+                <span>Hỗ trợ trực tiếp</span>
+              </a>
+              <SupportContactLinks showTelegram={false} />
+            </div>
           </div>
         </div>
       )}

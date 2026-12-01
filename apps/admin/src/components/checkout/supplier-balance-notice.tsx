@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Send, AlertCircle, RefreshCw, X, ArrowLeft } from 'lucide-react';
+import { AlertCircle, RefreshCw, X, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { ModalDialog } from '@/components/ModalDialog';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import { DEFAULT_TELEGRAM_SUPPORT_URL } from '@/lib/checkout-client';
 
 export interface SupplierBalanceNoticeProps {
@@ -62,16 +63,8 @@ export function SupplierBalanceNotice({
         isModalLayout ? 'justify-end w-full' : ''
       }`}
     >
-      {/* Primary Action: Telegram Support link */}
-      <a
-        href={effectiveSupportUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="control inline-flex items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-      >
-        <Send className="h-3.5 w-3.5 shrink-0" />
-        <span>Liên hệ Telegram</span>
-      </a>
+      {/* Primary Action: Telegram Support + optional Facebook & Zalo env links */}
+      <SupportContactLinks telegramUrl={effectiveSupportUrl} />
 
       {/* Retry Action (Available when onRetry provided, particularly for UNAVAILABLE) */}
       {onRetry && (

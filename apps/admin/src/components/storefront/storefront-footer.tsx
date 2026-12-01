@@ -1,8 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import { Send, ShieldCheck, Mail, Phone, MapPin, Building2, HelpCircle } from 'lucide-react';
+import { ShieldCheck, Mail, Phone, MapPin, Building2, HelpCircle } from 'lucide-react';
 import { getSiteLegalConfig } from '@/config/site-legal';
 import { BctNoticeBadge } from '@/components/storefront/bct-notice-badge';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import Image from 'next/image';
 
 export function StorefrontFooter() {
@@ -55,15 +56,13 @@ export function StorefrontFooter() {
               </div>
 
               <div>
-                <a
-                  href={legalConfig.telegramSupportUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="control inline-flex items-center gap-2 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Hỗ trợ Telegram {legalConfig.telegramSupportUsername}</span>
-                </a>
+                <SupportContactLinks
+                  telegramUrl={legalConfig.telegramSupportUrl}
+                  telegramLabel={`Hỗ trợ Telegram ${legalConfig.telegramSupportUsername}`}
+                  facebookUrl={legalConfig.facebookUrl}
+                  zaloUrl={legalConfig.zaloUrl}
+                  telegramClassName="px-3.5"
+                />
               </div>
 
               {/* Biểu tượng Bộ Công Thương - Chỉ hiển thị khi có xác thực chính thức online.gov.vn */}

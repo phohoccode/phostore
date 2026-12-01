@@ -12,10 +12,10 @@ import {
   BookOpen,
   ArrowRight,
   ChevronRight,
-  Send,
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import { StatusBadge } from '@/components/Badge';
 
 export const metadata: Metadata = {
@@ -177,15 +177,10 @@ export default function PoliciesIndexPage() {
               </p>
             </div>
             <div>
-              <a
-                href="https://t.me/phohoccode"
-                target="_blank"
-                rel="noreferrer"
-                className="control inline-flex items-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white hover:bg-[#229ED9] transition shrink-0"
-              >
-                <Send className="h-4 w-4" />
-                <span>Liên hệ Telegram @phohoccode</span>
-              </a>
+              <SupportContactLinks
+                telegramLabel="Liên hệ Telegram @phohoccode"
+                telegramClassName="px-5 shrink-0"
+              />
             </div>
           </div>
         </div>

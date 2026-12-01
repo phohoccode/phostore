@@ -13,6 +13,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { CustomerHeader } from './customer-header';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 
 interface AccountShellProps {
   children: React.ReactNode;
@@ -151,6 +152,7 @@ export function AccountShell({ children, title, description }: AccountShellProps
             >
               Hỗ trợ Telegram
             </a>
+            <SupportContactLinks showTelegram={false} size="sm" />
           </div>
         </div>
       </footer>

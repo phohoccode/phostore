@@ -14,12 +14,12 @@ import {
   HelpCircle,
   BookOpen,
   ChevronRight,
-  Send,
   ExternalLink,
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import { StatusBadge } from '@/components/Badge';
 
 export interface PolicyTocItem {
@@ -258,15 +258,11 @@ export function PolicyLayout({
                   hãy liên hệ với chúng tôi:
                 </p>
                 <div>
-                  <a
-                    href="https://t.me/phohoccode"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="control inline-flex w-full items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Nhắn tin Telegram @phohoccode</span>
-                  </a>
+                  <SupportContactLinks
+                    telegramLabel="Nhắn tin Telegram @phohoccode"
+                    className="w-full"
+                    telegramClassName="flex-1"
+                  />
                 </div>
               </div>
             </aside>

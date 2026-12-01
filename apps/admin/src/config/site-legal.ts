@@ -37,8 +37,16 @@ export interface SiteLegalConfig {
   shortDescription: string;
   telegramSupportUsername: string;
   telegramSupportUrl: string;
+  facebookUrl: string | null;
+  zaloUrl: string | null;
   businessInfo: BusinessInfoConfig;
   bctVerification: BctVerificationConfig;
+}
+
+export interface SupportSocialLinks {
+  telegramUrl: string;
+  facebookUrl: string | null;
+  zaloUrl: string | null;
 }
 
 function cleanEnvString(val: string | undefined): string | null {
@@ -47,9 +55,43 @@ function cleanEnvString(val: string | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+export function cleanExternalHttpUrl(val: string | null | undefined): string | null {
+  if (!val) return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getSupportSocialLinks(overrides?: {
+  telegramUrl?: string | null;
+  facebookUrl?: string | null;
+  zaloUrl?: string | null;
+}): SupportSocialLinks {
+  const envTelegramUrl = cleanExternalHttpUrl(process.env.NEXT_PUBLIC_TELEGRAM_SUPPORT_URL);
+  const envFacebookUrl = cleanExternalHttpUrl(process.env.NEXT_PUBLIC_FACEBOOK_URL);
+  const envZaloUrl = cleanExternalHttpUrl(process.env.NEXT_PUBLIC_ZALO_URL);
+
+  return {
+    telegramUrl:
+      cleanExternalHttpUrl(overrides?.telegramUrl) ?? envTelegramUrl ?? 'https://t.me/phohoccode',
+    facebookUrl:
+      overrides?.facebookUrl !== undefined
+        ? cleanExternalHttpUrl(overrides.facebookUrl)
+        : envFacebookUrl,
+    zaloUrl:
+      overrides?.zaloUrl !== undefined ? cleanExternalHttpUrl(overrides.zaloUrl) : envZaloUrl,
+  };
+}
+
 export function getSiteLegalConfig(): SiteLegalConfig {
   const isBctVerifiedEnv = process.env.NEXT_PUBLIC_BCT_VERIFIED === 'true';
   const bctUrlEnv = cleanEnvString(process.env.NEXT_PUBLIC_BCT_URL);
+  const socialLinks = getSupportSocialLinks();
 
   return {
     brandName: 'PhoStore',
@@ -57,7 +99,9 @@ export function getSiteLegalConfig(): SiteLegalConfig {
     shortDescription:
       'Nền tảng phân phối tài nguyên bản quyền số, công cụ lập trình và tài khoản dịch vụ chính hãng dành riêng cho Developer và cộng đồng công nghệ.',
     telegramSupportUsername: '@phohoccode',
-    telegramSupportUrl: 'https://t.me/phohoccode',
+    telegramSupportUrl: socialLinks.telegramUrl,
+    facebookUrl: socialLinks.facebookUrl,
+    zaloUrl: socialLinks.zaloUrl,
     businessInfo: {
       ownerName: cleanEnvString(process.env.NEXT_PUBLIC_SITE_OWNER_NAME),
       taxId: cleanEnvString(process.env.NEXT_PUBLIC_SITE_TAX_ID),

@@ -15,6 +15,7 @@ import {
   ArrowLeft,
   RefreshCw,
 } from 'lucide-react';
+import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import {
   formatVnd,
   generateTopupIdempotencyKey,
@@ -453,15 +454,18 @@ export function WalletTopupModal({
                       Hệ thống đang kiểm tra thanh toán với ngân hàng. Nếu bạn đã chuyển tiền, vui
                       lòng không thực hiện lại và liên hệ hỗ trợ Telegram để được cộng tiền ngay.
                     </p>
-                    <a
-                      href="https://t.me/phohoccode"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 font-bold text-brand-600 hover:underline"
-                    >
-                      <span>Liên hệ hỗ trợ @phohoccode</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <a
+                        href="https://t.me/phohoccode"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-bold text-brand-600 hover:underline"
+                      >
+                        <span>Liên hệ hỗ trợ @phohoccode</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <SupportContactLinks showTelegram={false} size="sm" />
+                    </div>
                   </div>
                 )}
 
