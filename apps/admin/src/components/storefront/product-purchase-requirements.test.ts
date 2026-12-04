@@ -102,6 +102,21 @@ test('validatePurchaseInputs: upgrade_account enforces exact quantity matching, 
   assert.deepEqual(validRes.errors, {});
 });
 
+test('validatePurchaseInputs: customerAccountEmailFormat validates multi-email ChatGPT Business inputs', () => {
+  const reqs = { customerAccounts: true, customerAccountEmailFormat: true };
+  const invalidEmail = validatePurchaseInputs('upgrade_account', reqs, 2, {
+    customerAccounts: ['not-an-email', 'ok@example.com'],
+  });
+  assert.equal(invalidEmail.isValid, false);
+  assert.match(invalidEmail.errors.customerAccounts, /email hợp lệ/i);
+
+  const validEmails = validatePurchaseInputs('upgrade_account', reqs, 2, {
+    customerAccounts: ['first@example.com', 'second@example.com'],
+  });
+  assert.equal(validEmails.isValid, true);
+  assert.deepEqual(validEmails.errors, {});
+});
+
 test('validatePurchaseInputs: unknown product type blocks checkout unconditionally', () => {
   const res = validatePurchaseInputs('unknown', null, 1, {
     customerEmail: 'test@example.com',

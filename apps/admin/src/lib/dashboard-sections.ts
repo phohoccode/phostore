@@ -23,6 +23,7 @@ export async function loadDashboardSections(
     | 'getSupplierWallet'
     | 'getVuaviaBalance'
     | 'getNghienaiBalance'
+    | 'getLehaiBalance'
   >,
   handlers: {
     overview: (data: AdminOverview) => void;
@@ -35,7 +36,14 @@ export async function loadDashboardSections(
       canboso: Result<'getCanbosoBalance'> | null;
       vuavia: Result<'getVuaviaBalance'> | null;
       nghienai: Result<'getNghienaiBalance'> | null;
-      errors: { sumi?: unknown; canboso?: unknown; vuavia?: unknown; nghienai?: unknown };
+      lehai: Result<'getLehaiBalance'> | null;
+      errors: {
+        sumi?: unknown;
+        canboso?: unknown;
+        vuavia?: unknown;
+        nghienai?: unknown;
+        lehai?: unknown;
+      };
     }) => void;
     error: (section: DashboardSection, error: unknown) => void;
     signal: AbortSignal;
@@ -73,12 +81,18 @@ export async function loadDashboardSections(
           provider.getCanbosoBalance({ signal }),
           provider.getVuaviaBalance({ signal }),
           provider.getNghienaiBalance({ signal }),
+          provider.getLehaiBalance({ signal }),
         ]);
-        const [sumi, canboso, vuavia, nghienai] = results;
-        const errors: { sumi?: unknown; canboso?: unknown; vuavia?: unknown; nghienai?: unknown } =
-          {};
+        const [sumi, canboso, vuavia, nghienai, lehai] = results;
+        const errors: {
+          sumi?: unknown;
+          canboso?: unknown;
+          vuavia?: unknown;
+          nghienai?: unknown;
+          lehai?: unknown;
+        } = {};
         for (const [index, source] of (
-          ['sumi', 'canboso', 'vuavia', 'nghienai'] as const
+          ['sumi', 'canboso', 'vuavia', 'nghienai', 'lehai'] as const
         ).entries()) {
           const result = results[index]!;
           if (result.status === 'rejected') {
@@ -91,6 +105,7 @@ export async function loadDashboardSections(
           canboso: canboso.status === 'fulfilled' ? canboso.value : null,
           vuavia: vuavia.status === 'fulfilled' ? vuavia.value : null,
           nghienai: nghienai.status === 'fulfilled' ? nghienai.value : null,
+          lehai: lehai.status === 'fulfilled' ? lehai.value : null,
           errors,
         };
       },

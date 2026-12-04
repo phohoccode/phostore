@@ -15,8 +15,9 @@ const MANAGED_SUPPLIERS: readonly CatalogSupplierId[] = [
   'canboso',
   'vuavia',
   'nghienai',
+  'lehai',
 ];
-const PARTNER_SUPPLIERS = ['canboso', 'vuavia', 'nghienai'] as const;
+const PARTNER_SUPPLIERS = ['canboso', 'vuavia', 'nghienai', 'lehai'] as const;
 
 function validSyncInterval(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && VALID_SYNC_INTERVALS.has(value)
@@ -35,7 +36,7 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
       pool.query(
         `SELECT supplier_id,fetched_at,last_attempt_at,error_code
          FROM supplier_read_state
-         WHERE endpoint='products' AND supplier_id IN ('canboso','vuavia','nghienai')`,
+         WHERE endpoint='products' AND supplier_id IN ('canboso','vuavia','nghienai','lehai')`,
       ),
     ]);
     const rows = settingsRes.rows;
@@ -97,6 +98,7 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
       canboso: validSyncInterval(rawIntervals.canboso) ?? 60,
       vuavia: validSyncInterval(rawIntervals.vuavia) ?? 60,
       nghienai: validSyncInterval(rawIntervals.nghienai) ?? 60,
+      lehai: validSyncInterval(rawIntervals.lehai) ?? 60,
     };
 
     const readMap = new Map(

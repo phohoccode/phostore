@@ -382,6 +382,10 @@ export * from './nghienai/nghienai.schema.js';
 export * from './nghienai/nghienai.client.js';
 export * from './nghienai/nghienai.adapter.js';
 export * from './nghienai/nghienai.purchase.js';
+export * from './lehai/lehai.schema.js';
+export * from './lehai/lehai.client.js';
+export * from './lehai/lehai.adapter.js';
+export * from './lehai/lehai.purchase.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('SUPPLIER_PURCHASE_NOT_CONFIGURED');
 }

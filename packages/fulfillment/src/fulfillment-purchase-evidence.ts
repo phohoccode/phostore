@@ -49,7 +49,7 @@ export async function persistPurchaseEvidence(
         )
           await c.query(
             `UPDATE supplier_purchases SET supplier_order_code=$2,
-            supplier_poll_enabled=$3,supplier_next_poll_at=CASE WHEN $3 THEN clock_timestamp()+interval '30 seconds' ELSE NULL END
+            supplier_poll_enabled=$3,supplier_next_poll_at=CASE WHEN $3 THEN clock_timestamp()+CASE WHEN supplier_id='lehai' THEN interval '5 seconds' ELSE interval '30 seconds' END ELSE NULL END
             WHERE id=$1`,
             [claim.purchaseId, response.supplierOrderCode, response.kind === 'PENDING'],
           );

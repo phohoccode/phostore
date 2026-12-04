@@ -4,6 +4,7 @@ import { createWalletDataProvider } from './wallet';
 import { createCanbosoDataProvider } from './canboso';
 import { createVuaviaDataProvider } from './vuavia';
 import { createNghienaiDataProvider } from './nghienai';
+import { createLehaiDataProvider } from './lehai';
 import { createPaymentDataProvider } from './payment';
 import { createFulfillmentDataProvider } from './fulfillment';
 import { createOrderDataProvider } from './order';
@@ -23,6 +24,7 @@ export function composeAdminDataProvider(client: AdminQueryClient): AdminDataPro
     ...createCanbosoDataProvider(client),
     ...createVuaviaDataProvider(client),
     ...createNghienaiDataProvider(client),
+    ...createLehaiDataProvider(client),
     ...createPaymentDataProvider(client),
     ...createFulfillmentDataProvider(client),
     ...createOrderDataProvider(client),

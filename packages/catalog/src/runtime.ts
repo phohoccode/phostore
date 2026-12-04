@@ -8,6 +8,7 @@ import {
   LEGACY_SUPPLIER_ID,
   createVuaviaSupplierAdapter,
   createNghienaiSupplierAdapter,
+  createLehaiSupplierAdapter,
 } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
@@ -22,6 +23,8 @@ import { VuaviaReadService } from './vuavia-read.js';
 import { VuaviaSalesControl } from './vuavia-sales-control.js';
 import { NghienaiReadService } from './nghienai-read.js';
 import { NghienaiSalesControl } from './nghienai-sales-control.js';
+import { LehaiReadService } from './lehai-read.js';
+import { LehaiSalesControl } from './lehai-sales-control.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -55,6 +58,13 @@ export function createCatalogRuntime(
     pool,
     nghienaiAdapter,
     env.NGHIENAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+  );
+  const lehaiAdapter = createLehaiSupplierAdapter({ apiKey: env.LEHAI_API_KEY });
+  supplierRegistry.register(lehaiAdapter);
+  const lehaiRead = new LehaiReadService(
+    pool,
+    lehaiAdapter,
+    env.LEHAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
   );
   const canbosoReadAdapter = createCanbosoSupplierAdapter({
     buyerKey: env.CANBOSO_BUYER_API_KEY,
@@ -90,7 +100,7 @@ export function createCatalogRuntime(
     syncDisabledReason = 'SUPPLIER_CONFIG_OR_CONSENT_MISSING';
   }
   const walletBalanceSource = (
-    supplierId: 'canboso' | 'vuavia' | 'nghienai',
+    supplierId: 'canboso' | 'vuavia' | 'nghienai' | 'lehai',
     service: {
       refresh(endpoint: 'balance'): Promise<{ data: unknown }>;
       snapshot(endpoint: 'balance'): Promise<{
@@ -146,6 +156,10 @@ export function createCatalogRuntime(
       balanceSources.push(walletBalanceSource('nghienai', nghienaiRead));
       continue;
     }
+    if (supplierId === 'lehai') {
+      balanceSources.push(walletBalanceSource('lehai', lehaiRead));
+      continue;
+    }
     balanceSources.push({
       supplierId,
       refresh: () => supplierRegistry.catalog(supplierId).balance(),
@@ -171,6 +185,12 @@ export function createCatalogRuntime(
     env.NGHIENAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
     salesOptions,
   );
+  const lehaiSales = new LehaiSalesControl(
+    pool,
+    lehaiRead,
+    env.LEHAI_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+    salesOptions,
+  );
   const supplierSales = new SupplierSalesControl([
     [
       'sumistore',
@@ -192,6 +212,7 @@ export function createCatalogRuntime(
       ),
     ],
     ['nghienai', nghienaiSales],
+    ['lehai', lehaiSales],
   ]);
   return {
     pool,
@@ -202,11 +223,13 @@ export function createCatalogRuntime(
     supplierRegistry,
     vuaviaRead,
     nghienaiRead,
+    lehaiRead,
     canbosoReadAdapter,
     canbosoRead,
     balanceSync,
     canbosoSales,
     nghienaiSales,
+    lehaiSales,
     supplierSales,
     syncDisabledReason,
     async close() {

@@ -40,6 +40,7 @@ const SNAPSHOT_UNAVAILABLE_CODES = new Set([
   'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
   'VUAVIA_SNAPSHOT_NOT_AVAILABLE',
   'NGHIENAI_SNAPSHOT_NOT_AVAILABLE',
+  'LEHAI_SNAPSHOT_NOT_AVAILABLE',
 ]);
 
 const SUPPLIER_TRANSIENT_CODES = new Set([
@@ -122,6 +123,35 @@ const PRIMARY_ERROR_CODE_MESSAGES: Record<string, string> = {
     'Dữ liệu NghienAI đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
   NGHIENAI_RATE_LIMITED:
     'Dữ liệu NghienAI đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
+  LEHAI_PURCHASE_RUNTIME_DISABLED: 'Chế độ mua hàng LeHai Premium chưa được bật trên máy chủ.',
+  LEHAI_NOT_CONFIGURED: 'Chưa cấu hình kết nối LeHai Premium trên máy chủ.',
+  LEHAI_SNAPSHOT_NOT_AVAILABLE:
+    'LeHai Premium chưa có dữ liệu số dư. Hãy thực hiện kiểm tra lại.',
+  LEHAI_BALANCE_NOT_READY:
+    'Ví LeHai Premium cần có số dư VND nguyên lớn hơn 0 trước khi bật bán.',
+  LEHAI_NO_ELIGIBLE_OFFERS:
+    'Chưa có sản phẩm LeHai Premium đủ điều kiện về giá và tồn kho để bật bán.',
+  LEHAI_AUTH_FAILED:
+    'LeHai Premium từ chối kết nối. Kiểm tra khóa API và quyền truy cập trên máy chủ.',
+  LEHAI_INVALID_API_KEY:
+    'LeHai Premium từ chối kết nối. Kiểm tra khóa API và quyền truy cập trên máy chủ.',
+  LEHAI_FORBIDDEN:
+    'LeHai Premium từ chối kết nối. Kiểm tra khóa API, liên kết Telegram và kênh @lehaipreshopnoti.',
+  LEHAI_CHANNEL_MEMBERSHIP_REQUIRED:
+    'Tài khoản Telegram gắn với API key LeHai chưa tham gia kênh @lehaipreshopnoti.',
+  LEHAI_TELEGRAM_OWNER_REQUIRED:
+    'API key LeHai chưa được liên kết với tài khoản Telegram chủ sở hữu.',
+  LEHAI_WALLET_FROZEN: 'Ví LeHai Premium đang bị khóa.',
+  LEHAI_SNAPSHOT_NOT_READY:
+    'Dữ liệu LeHai Premium đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
+  LEHAI_REFRESH_COOLDOWN:
+    'Dữ liệu LeHai Premium đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
+  LEHAI_REFRESH_IN_PROGRESS:
+    'Dữ liệu LeHai Premium đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
+  LEHAI_RATE_LIMITED:
+    'Dữ liệu LeHai Premium đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
+  LEHAI_RATE_LIMIT_EXCEEDED:
+    'Dữ liệu LeHai Premium đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.',
   SUPPLIER_UNAUTHORIZED:
     'Nhà cung cấp từ chối truy cập. Hãy kiểm tra cấu hình kết nối và thử lại.',
   SUPPLIER_HTTP_403:

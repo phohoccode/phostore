@@ -168,3 +168,35 @@ test('nghienai VND wallet renders integer VND balance and retains configured=fal
   });
   assert.equal(unconfigured.nghienai.statusLabel, 'Chưa cấu hình');
 });
+
+test('lehai VND wallet renders integer VND balance and retains configured=false when unconfigured', () => {
+  const withLehai = supplierWalletsVnd({
+    sumi,
+    canboso,
+    vuavia,
+    lehai: {
+      supplier_id: 'lehai',
+      fetched_at: '2026-12-04T10:00:00Z',
+      last_attempt_at: '2026-12-04T10:00:00Z',
+      is_stale: false,
+      error_code: null,
+      data: { money: { amount: '250000', currency: 'VND' } },
+    },
+  });
+  assert.equal(withLehai.lehai.primaryAmountFormatted, '250.000 ₫');
+
+  const unconfigured = supplierWalletsVnd({
+    sumi,
+    canboso,
+    vuavia,
+    lehai: {
+      supplier_id: 'lehai',
+      fetched_at: null,
+      last_attempt_at: null,
+      is_stale: true,
+      error_code: 'LEHAI_NOT_CONFIGURED',
+      data: null,
+    },
+  });
+  assert.equal(unconfigured.lehai.statusLabel, 'Chưa cấu hình');
+});

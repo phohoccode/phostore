@@ -162,5 +162,13 @@ export function validateCheckoutInputs(
     if (!repo.options.purchaseInputKeys)
       throw new PaymentError('PURCHASE_INPUT_ENCRYPTION_UNAVAILABLE', 503);
   }
+  if (snapshot.supplierId === 'lehai') {
+    if (snapshot.purchaseRequirements?.slotMonths || inputs?.slotMonths !== undefined)
+      throw new PaymentError('LEHAI_VARIANT_PRICE_UNVERIFIED', 422);
+    if (!repo.options.lehaiPurchaseEnabled)
+      throw new PaymentError('LEHAI_PURCHASE_DISABLED', 503);
+    if (!repo.options.purchaseInputKeys)
+      throw new PaymentError('PURCHASE_INPUT_ENCRYPTION_UNAVAILABLE', 503);
+  }
   return result.inputs;
 }

@@ -187,12 +187,14 @@ const app = createApi({
         supplierSales: catalog.supplierSales,
         vuaviaRead: catalog.vuaviaRead,
         nghienaiRead: catalog.nghienaiRead,
+        lehaiRead: catalog.lehaiRead,
         cache,
       }
     : undefined,
   ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
   ...(catalog?.vuaviaRead ? { vuaviaRead: catalog.vuaviaRead } : {}),
   ...(catalog?.nghienaiRead ? { nghienaiRead: catalog.nghienaiRead } : {}),
+  ...(catalog?.lehaiRead ? { lehaiRead: catalog.lehaiRead } : {}),
   ...(catalog
     ? {
         verifyAdmin: createSupabaseAdminVerifier({

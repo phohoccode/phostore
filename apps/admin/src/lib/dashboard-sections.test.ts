@@ -49,6 +49,7 @@ function provider(overrides: Partial<Provider> = {}): Provider {
     getCanbosoBalance: unavailable,
     getVuaviaBalance: unavailable,
     getNghienaiBalance: unavailable,
+    getLehaiBalance: unavailable,
     ...overrides,
   };
 }
@@ -193,4 +194,31 @@ test('wallets section delivers nghienai snapshot independently of other supplier
   assert.ok(delivered?.errors.canboso);
   assert.ok(delivered?.errors.vuavia);
   assert.equal(delivered?.errors.nghienai, undefined);
+  assert.ok(delivered?.errors.lehai);
+});
+
+test('wallets section delivers lehai snapshot independently of other suppliers', async () => {
+  const calls = handlers(new AbortController());
+  let delivered: Parameters<Handlers['wallets']>[0] | undefined;
+  calls.options.wallets = (data) => {
+    delivered = data;
+    calls.events.push('wallets');
+  };
+  const lehaiSnap = {
+    supplier_id: 'lehai',
+    fetched_at: '2026-12-04T00:00:00Z',
+    last_attempt_at: '2026-12-04T00:00:00Z',
+    is_stale: false,
+    error_code: null,
+    data: { money: { amount: '150000', currency: 'VND' } },
+  };
+  await loadDashboardSections(
+    provider({
+      getLehaiBalance: async () => ({ snapshot: lehaiSnap }),
+    }),
+    calls.options,
+  );
+  assert.ok(calls.events.includes('wallets'));
+  assert.deepEqual(delivered?.lehai, { snapshot: lehaiSnap });
+  assert.equal(delivered?.errors.lehai, undefined);
 });

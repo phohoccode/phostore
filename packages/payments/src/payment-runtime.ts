@@ -15,6 +15,7 @@ import {
   createCanbosoSupplierAdapter,
   createVuaviaSupplierAdapter,
   createNghienaiSupplierAdapter,
+  createLehaiSupplierAdapter,
   type AvailabilityResult,
   type SupplierAdapterEnv,
 } from '@sumistore/sumistore';
@@ -91,6 +92,8 @@ type PaymentRuntimeEnv = {
   VUAVIA_API_KEY?: string | undefined;
   NGHIENAI_API_KEY?: string | undefined;
   NGHIENAI_PURCHASE_ENABLED?: boolean | undefined;
+  LEHAI_API_KEY?: string | undefined;
+  LEHAI_PURCHASE_ENABLED?: boolean | undefined;
   FULFILLMENT_ENCRYPTION_KEY_VERSION?: string | undefined;
   FULFILLMENT_ENCRYPTION_KEY_BASE64?: string | undefined;
   FULFILLMENT_KEYRING_FILE?: string | undefined;
@@ -120,6 +123,9 @@ function createSupplierFundingRegistry(env: PaymentRuntimeEnv): SupplierRegistry
   );
   registry.register(
     createNghienaiSupplierAdapter(env.NGHIENAI_API_KEY ? { apiKey: env.NGHIENAI_API_KEY } : {}),
+  );
+  registry.register(
+    createLehaiSupplierAdapter(env.LEHAI_API_KEY ? { apiKey: env.LEHAI_API_KEY } : {}),
   );
   return registry;
 }
@@ -199,6 +205,7 @@ export function createPaymentRuntime(
     salesMaintenance: env.SALES_MAINTENANCE,
     canbosoPurchaseEnabled: env.CANBOSO_PURCHASE_ENABLED === true,
     nghienaiPurchaseEnabled: env.NGHIENAI_PURCHASE_ENABLED === true,
+    lehaiPurchaseEnabled: env.LEHAI_PURCHASE_ENABLED === true,
     ...(purchaseInputKeys ? { purchaseInputKeys } : {}),
     walletTopupEnabled: env.WALLET_TOPUP_ENABLED === true,
     walletCheckoutEnabled: env.WALLET_CHECKOUT_ENABLED === true,

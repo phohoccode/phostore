@@ -200,25 +200,31 @@ export function SupplierBadge({
   const isCanboso = normalizedId === 'canboso';
   const isVuavia = normalizedId === 'vuavia';
   const isNghienai = normalizedId === 'nghienai';
+  const isLehai = normalizedId === 'lehai';
   const isSumistore =
-    normalizedId === 'sumistore' || (!normalizedId && !isCanboso && !isVuavia && !isNghienai);
+    normalizedId === 'sumistore' ||
+    (!normalizedId && !isCanboso && !isVuavia && !isNghienai && !isLehai);
 
   const label = isVuavia
     ? 'Vuavia'
     : isNghienai
       ? 'NghienAI'
-      : supplierTitle ||
-        supplierName ||
-        (isCanboso ? 'CanBoSo' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
+      : isLehai
+        ? 'LeHai Premium'
+        : supplierTitle ||
+          supplierName ||
+          (isCanboso ? 'CanBoSo' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
   const tone: BadgeTone = isCanboso
     ? 'purple'
     : isVuavia
       ? 'brand'
       : isNghienai
         ? 'success'
-        : isSumistore
-          ? 'info'
-          : 'neutral';
+        : isLehai
+          ? 'warning'
+          : isSumistore
+            ? 'info'
+            : 'neutral';
 
   return (
     <StatusBadge tone={tone} title={`Nguồn hàng: ${label}`} className={className}>

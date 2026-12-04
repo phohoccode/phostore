@@ -75,6 +75,7 @@ export type PurchaseInput = SupplierPurchaseRequest & {
   purchaseRequirements?: Readonly<{
     customerEmail?: boolean;
     customerAccounts?: boolean;
+    customerAccountEmailFormat?: boolean;
     slotMonths?: boolean;
     quantityFixed?: number;
     allowedMonths?: readonly number[];

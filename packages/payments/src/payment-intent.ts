@@ -164,7 +164,9 @@ export async function checkout(
     const validatedInputs = validateCheckoutInputs(repo, snapshot, quantity, canonicalInputs);
     const sourceFingerprint = fingerprintSnapshot(repo, snapshot);
     if (
-      (snapshot.supplierId === 'canboso' || snapshot.supplierId === 'nghienai') &&
+      (snapshot.supplierId === 'canboso' ||
+        snapshot.supplierId === 'nghienai' ||
+        snapshot.supplierId === 'lehai') &&
       (!quoted ||
         quoted.inputFingerprint !== inputFingerprint ||
         quoted.sourceFingerprint !== sourceFingerprint)
@@ -257,7 +259,9 @@ export async function checkout(
         snapshot.supplierId || 'sumistore',
         snapshot.supplierOfferId || null,
         JSON.stringify(
-          snapshot.supplierId === 'canboso' || snapshot.supplierId === 'nghienai'
+          snapshot.supplierId === 'canboso' ||
+            snapshot.supplierId === 'nghienai' ||
+            snapshot.supplierId === 'lehai'
             ? {
                 version: 2,
                 productType: snapshot.productType,

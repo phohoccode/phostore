@@ -22,6 +22,7 @@ import type {
   CanbosoReadService,
   VuaviaReadService,
   NghienaiReadService,
+  LehaiReadService,
 } from '@sumistore/catalog';
 import { registerHealthRoutes } from './health-routes.js';
 import { registerAdminRoutes } from './admin-routes.js';
@@ -72,6 +73,7 @@ export type ApiOptions = {
   canbosoRead?: CanbosoReadService;
   vuaviaRead?: VuaviaReadService;
   nghienaiRead?: NghienaiReadService;
+  lehaiRead?: LehaiReadService;
   announcements?: AnnouncementService;
   discounts?: DiscountService;
   rateLimit?: RateLimitService;

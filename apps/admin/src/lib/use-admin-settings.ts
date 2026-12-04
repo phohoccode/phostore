@@ -83,6 +83,13 @@ export const SUPPLIER_CONFIGS: ReadonlyArray<{
       'Bật hoặc tắt nguồn NghienAI cho cả hai kênh. Hỗ trợ gói giao ngay, cấp theo email và nâng cấp tài khoản. Sản phẩm vẫn dùng giá bán và trạng thái đăng do bạn thiết lập.',
     defaultIntervalSeconds: 60,
   },
+  {
+    id: 'lehai',
+    name: 'LeHai Premium',
+    description:
+      'Bật hoặc tắt nguồn LeHai Premium cho cả hai kênh. Hỗ trợ sản phẩm giao ngay, gửi email kích hoạt và gói ChatGPT Business bất đồng bộ. Sản phẩm vẫn dùng giá bán và trạng thái đăng do bạn thiết lập.',
+    defaultIntervalSeconds: 60,
+  },
 ];
 
 function formatSyncStatusLabel(
@@ -162,6 +169,7 @@ export function useAdminSettingsController() {
       canboso: values.supplierSyncIntervals?.canboso ?? 60,
       vuavia: values.supplierSyncIntervals?.vuavia ?? 60,
       nghienai: values.supplierSyncIntervals?.nghienai ?? 60,
+      lehai: values.supplierSyncIntervals?.lehai ?? 60,
     });
     setPaymentEnabled(values.paymentRuntimeMode !== 'disabled');
     setPurchaseEnabled(values.purchaseRuntimeMode !== 'disabled');
@@ -181,6 +189,7 @@ export function useAdminSettingsController() {
           dataProvider.getCatalogSupplierHealth('canboso', { signal }),
           dataProvider.getCatalogSupplierHealth('vuavia', { signal }),
           dataProvider.getCatalogSupplierHealth('nghienai', { signal }),
+          dataProvider.getCatalogSupplierHealth('lehai', { signal }),
         ]);
         if (signal?.aborted) return;
         setSupplierSales({
@@ -188,6 +197,7 @@ export function useAdminSettingsController() {
           canboso: health[1].status === 'fulfilled' ? health[1].value.sales : undefined,
           vuavia: health[2].status === 'fulfilled' ? health[2].value.sales : undefined,
           nghienai: health[3].status === 'fulfilled' ? health[3].value.sales : undefined,
+          lehai: health[4].status === 'fulfilled' ? health[4].value.sales : undefined,
         });
         setIsLoading(false);
       } catch (err: unknown) {

@@ -4,6 +4,7 @@ import type { WalletDataProvider } from './wallet';
 import type { CanbosoDataProvider } from './canboso';
 import type { VuaviaDataProvider } from './vuavia';
 import type { NghienaiDataProvider } from './nghienai';
+import type { LehaiDataProvider } from './lehai';
 import type { PaymentDataProvider } from './payment';
 import type { FulfillmentDataProvider } from './fulfillment';
 import type { OrderDataProvider } from './order';
@@ -21,6 +22,7 @@ export interface AdminDataProvider
     CanbosoDataProvider,
     VuaviaDataProvider,
     NghienaiDataProvider,
+    LehaiDataProvider,
     PaymentDataProvider,
     FulfillmentDataProvider,
     OrderDataProvider,
@@ -34,6 +36,7 @@ export type { SupplierDataProvider } from './supplier';
 export type { CanbosoDataProvider } from './canboso';
 export type { VuaviaDataProvider } from './vuavia';
 export type { NghienaiDataProvider } from './nghienai';
+export type { LehaiDataProvider } from './lehai';
 export type { PaymentDataProvider } from './payment';
 export type { FulfillmentDataProvider } from './fulfillment';
 export type { OrderDataProvider } from './order';

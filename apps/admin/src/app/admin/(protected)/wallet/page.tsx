@@ -25,6 +25,10 @@ const NGHIENAI_RECONCILE_CODES = [
   'NGHIENAI_REFRESH_COOLDOWN',
   'NGHIENAI_REFRESH_IN_PROGRESS',
 ] as const;
+const LEHAI_RECONCILE_CODES = [
+  'LEHAI_REFRESH_COOLDOWN',
+  'LEHAI_REFRESH_IN_PROGRESS',
+] as const;
 
 export default function WalletPage() {
   const { handleAuthError, status } = useAdminAuth();
@@ -60,11 +64,18 @@ export default function WalletPage() {
     reconcileErrorCodes: NGHIENAI_RECONCILE_CODES,
   });
 
+  const lehai = useSupplierWalletCard<CatalogReadSnapshot>({
+    fetchSnapshot: async (signal) => (await dataProvider.getLehaiBalance({ signal })).snapshot,
+    refreshSnapshot: async () => (await dataProvider.refreshLehai('balance')).snapshot,
+    handleAuthError,
+    reconcileErrorCodes: LEHAI_RECONCILE_CODES,
+  });
+
   // Periodic Snapshot Polling (Snapshot GET only, never POST)
   useEffect(() => {
     if (status !== 'authenticated') return;
     const controller = new AbortController();
-    const readers = [sumi.read, canboso.read, vuavia.read, nghienai.read];
+    const readers = [sumi.read, canboso.read, vuavia.read, nghienai.read, lehai.read];
 
     for (const read of readers) {
       void read(controller.signal);
@@ -80,24 +91,27 @@ export default function WalletPage() {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [sumi.read, canboso.read, vuavia.read, nghienai.read, status]);
+  }, [sumi.read, canboso.read, vuavia.read, nghienai.read, lehai.read, status]);
 
   const {
     sumi: sumiViewModel,
     canboso: canbosoViewModel,
     vuavia: vuaviaViewModel,
     nghienai: nghienaiViewModel,
+    lehai: lehaiViewModel,
     thresholdVnd,
   } = supplierWalletsVnd({
     sumi: sumi.snapshot,
     canboso: canboso.snapshot,
     vuavia: vuavia.snapshot,
     nghienai: nghienai.snapshot,
+    lehai: lehai.snapshot,
     errors: {
       sumi: sumi.error,
       canboso: canboso.error,
       vuavia: vuavia.error,
       nghienai: nghienai.error,
+      lehai: lehai.error,
     },
   });
 
@@ -106,6 +120,7 @@ export default function WalletPage() {
     { key: 'canboso', card: canboso, viewModel: canbosoViewModel },
     { key: 'vuavia', card: vuavia, viewModel: vuaviaViewModel },
     { key: 'nghienai', card: nghienai, viewModel: nghienaiViewModel },
+    { key: 'lehai', card: lehai, viewModel: lehaiViewModel },
   ] as const;
 
   for (const { card, viewModel } of walletCards) {

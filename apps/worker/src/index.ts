@@ -171,6 +171,7 @@ try {
     canbosoRead: catalogRuntime.canbosoRead,
     vuaviaRead: catalogRuntime.vuaviaRead,
     nghienaiRead: catalogRuntime.nghienaiRead,
+    lehaiRead: catalogRuntime.lehaiRead,
     balanceSync: catalogRuntime.balanceSync,
     intervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
   });

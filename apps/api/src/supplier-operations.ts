@@ -108,5 +108,28 @@ export function createSupplierOperations(api: CatalogApi): SupplierOperationsReg
     },
     ...(sales('nghienai') ? { sales: sales('nghienai')! } : {}),
   });
+  registry.register('lehai', {
+    health: async () =>
+      api.lehaiRead
+        ? api.lehaiRead.catalogHealth()
+        : {
+            supplierId: 'lehai',
+            configured: false,
+            freshness: 'UNKNOWN',
+            fetchedAt: null,
+            lastAttemptAt: null,
+            refreshAvailableAt: null,
+            errorCode: 'LEHAI_NOT_CONFIGURED',
+          },
+    sync: async (actor) => {
+      if (!api.lehaiRead) throw new CatalogError('LEHAI_NOT_CONFIGURED', 503);
+      return {
+        supplierId: 'lehai',
+        mode: 'SNAPSHOT',
+        snapshot: await api.lehaiRead.refresh('products', actor),
+      };
+    },
+    ...(sales('lehai') ? { sales: sales('lehai')! } : {}),
+  });
   return registry;
 }

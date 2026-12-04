@@ -107,6 +107,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             <option value="canboso">CanBoSo</option>
             <option value="vuavia">Vuavia</option>
             <option value="nghienai">NghienAI</option>
+            <option value="lehai">LeHai Premium</option>
           </select>
         </div>
 

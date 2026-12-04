@@ -116,7 +116,7 @@ export async function settlePurchase(
     )
       await c.query(
         `UPDATE supplier_purchases SET supplier_poll_enabled=true,
-        supplier_next_poll_at=clock_timestamp()+interval '30 seconds' WHERE id=$1`,
+        supplier_next_poll_at=clock_timestamp()+CASE WHEN supplier_id='lehai' THEN interval '5 seconds' ELSE interval '30 seconds' END WHERE id=$1`,
         [claim.purchaseId],
       );
     await c.query(

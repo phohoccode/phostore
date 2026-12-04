@@ -1,6 +1,7 @@
 import {
   SUPPLIER_SYNC_INTERVAL_SECONDS,
   type CanbosoReadService,
+  type LehaiReadService,
   type NghienaiReadService,
   type SupplierBalanceSync,
   type VuaviaReadService,
@@ -9,7 +10,7 @@ import {
 export const CATALOG_INTERVALS = SUPPLIER_SYNC_INTERVAL_SECONDS;
 const PARTNER_VALID_INTERVALS = new Set<number>(CATALOG_INTERVALS);
 
-type PartnerSupplierKey = 'vuavia' | 'nghienai' | 'canboso';
+type PartnerSupplierKey = 'vuavia' | 'nghienai' | 'lehai' | 'canboso';
 type PartnerSnapshotEndpoint = 'products' | 'balance';
 
 type PartnerRefreshService = {
@@ -60,6 +61,7 @@ export function createPartnerScheduleCoordinator(options: {
   canbosoRead?: CanbosoReadService | undefined;
   vuaviaRead?: VuaviaReadService | undefined;
   nghienaiRead?: NghienaiReadService | undefined;
+  lehaiRead?: LehaiReadService | undefined;
   balanceSync?: SupplierBalanceSync | undefined;
   now?: (() => number) | undefined;
 }) {
@@ -77,6 +79,13 @@ export function createPartnerScheduleCoordinator(options: {
       requireConfigured: true,
       failCode: 'NGHIENAI_REFRESH_FAILED',
       select: () => options.nghienaiRead,
+    },
+    {
+      id: 'lehai',
+      mode: 'async',
+      requireConfigured: true,
+      failCode: 'LEHAI_REFRESH_FAILED',
+      select: () => options.lehaiRead,
     },
     {
       id: 'canboso',

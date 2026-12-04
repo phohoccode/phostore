@@ -35,7 +35,11 @@ export function validatePurchaseInputs(
   const hasAny = Boolean(inputs && Object.keys(inputs).length);
   if (context.quantity < 1 || !Number.isSafeInteger(context.quantity))
     return { ok: false, code: 'INVALID_QUANTITY' };
-  if (context.supplierId !== 'canboso' && context.supplierId !== 'nghienai')
+  if (
+    context.supplierId !== 'canboso' &&
+    context.supplierId !== 'nghienai' &&
+    context.supplierId !== 'lehai'
+  )
     return hasAny ? { ok: false, code: 'PURCHASE_INPUT_NOT_APPLICABLE' } : { ok: true, inputs };
 
   const type = (context.productType || '').trim().toLowerCase();
@@ -74,6 +78,13 @@ export function validatePurchaseInputs(
   if (inputs.customerAccounts !== undefined) {
     if (inputs.customerAccounts.length > 100 || inputs.customerAccounts.some((x) => !x || x.length > 500))
       return { ok: false, code: 'INVALID_CUSTOMER_ACCOUNTS' };
+    if (
+      requirements.customerAccountEmailFormat &&
+      inputs.customerAccounts.some(
+        (x) => x.length < 3 || x.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x),
+      )
+    )
+      return { ok: false, code: 'INVALID_CUSTOMER_EMAIL' };
     const folded = inputs.customerAccounts.map((x) => x.toLocaleLowerCase());
     if (new Set(folded).size !== folded.length) return { ok: false, code: 'DUPLICATE_CUSTOMER_ACCOUNTS' };
   }

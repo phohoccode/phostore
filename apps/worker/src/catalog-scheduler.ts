@@ -5,6 +5,7 @@ import {
   type CanbosoReadService,
   type CatalogRepository,
   type CatalogSync,
+  type LehaiReadService,
   type NghienaiReadService,
   type SupplierBalanceSync,
   type SyncInput,
@@ -29,6 +30,7 @@ export type SchedulerOptions = {
   balanceSync?: SupplierBalanceSync;
   vuaviaRead?: VuaviaReadService;
   nghienaiRead?: NghienaiReadService;
+  lehaiRead?: LehaiReadService;
   now?: () => number;
 };
 

@@ -123,9 +123,10 @@ export function useDashboardOverview() {
               canboso: data.canboso?.snapshot ?? null,
               vuavia: data.vuavia?.snapshot ?? null,
               nghienai: data.nghienai?.snapshot ?? null,
+              lehai: data.lehai?.snapshot ?? null,
               errors: walletErrors,
             });
-            const loaded = [views.sumi, views.canboso, views.vuavia, views.nghienai];
+            const loaded = [views.sumi, views.canboso, views.vuavia, views.nghienai, views.lehai];
             setSupplierWallets(loaded);
             setWalletsLoading(false);
             updateBadges({

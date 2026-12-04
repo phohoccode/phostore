@@ -248,6 +248,7 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
             canboso: syncIntervalSchema.optional(),
             vuavia: syncIntervalSchema.optional(),
             nghienai: syncIntervalSchema.optional(),
+            lehai: syncIntervalSchema.optional(),
           })
           .strict()
           .optional(),
@@ -279,6 +280,9 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
             ...(parsed.data.supplierSyncIntervals.nghienai === undefined
               ? {}
               : { nghienai: parsed.data.supplierSyncIntervals.nghienai }),
+            ...(parsed.data.supplierSyncIntervals.lehai === undefined
+              ? {}
+              : { lehai: parsed.data.supplierSyncIntervals.lehai }),
           }
         : undefined;
       const patch: AdminSettingsPatch = {

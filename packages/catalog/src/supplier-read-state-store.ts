@@ -39,7 +39,7 @@ type StoreConfig<TId extends string> = {
 };
 
 /** Shared supplier_read_state persistence, freshness, cooldown, and advisory lock helper. */
-export class SupplierReadStateStore<TId extends 'canboso' | 'vuavia' | 'nghienai'> {
+export class SupplierReadStateStore<TId extends 'canboso' | 'vuavia' | 'nghienai' | 'lehai'> {
   constructor(private readonly config: StoreConfig<TId>) {}
 
   private async readBlockedUntil(executor: Pick<Pool, 'query'>): Promise<unknown> {

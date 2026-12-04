@@ -59,3 +59,19 @@ test('nghienai accepts account, slot (email), and upgrade_account (username) whi
   assert.equal(code({ ...nghienai, productType: 'upgrade_account', purchaseRequirements: { customerAccounts: true, quantityFixed: 1 } }, { customerAccounts: ['username123'] }), 'OK');
   assert.equal(code({ ...nghienai, productType: 'otp_rental' }), 'UNSUPPORTED_PRODUCT_TYPE');
 });
+
+test('lehai accepts account, slot (email), and chatgpt_business multi-email while rejecting invalid or duplicate emails', () => {
+  const lehai = { supplierId: 'lehai', externalProductId: 'cdk_plus_1m', productType: 'account', purchaseRequirements: {}, quantity: 1 };
+  assert.equal(code(lehai), 'OK');
+  assert.equal(code({ ...lehai, productType: 'slot', purchaseRequirements: { customerEmail: true, quantityFixed: 1 } }, { customerEmail: 'user@example.com' }), 'OK');
+  const biz = {
+    ...lehai,
+    externalProductId: 'chatgpt_business',
+    productType: 'upgrade_account',
+    purchaseRequirements: { customerAccounts: true, customerAccountEmailFormat: true },
+    quantity: 2,
+  };
+  assert.equal(code(biz, { customerAccounts: ['a@example.com', 'b@example.com'] }), 'OK');
+  assert.equal(code(biz, { customerAccounts: ['not-an-email', 'b@example.com'] }), 'INVALID_CUSTOMER_EMAIL');
+  assert.equal(code(biz, { customerAccounts: ['a@example.com', 'A@example.com'] }), 'DUPLICATE_CUSTOMER_ACCOUNTS');
+});

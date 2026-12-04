@@ -1,4 +1,4 @@
-export type SupplierFilter = 'ALL' | 'sumistore' | 'canboso' | 'vuavia' | 'nghienai';
+export type SupplierFilter = 'ALL' | 'sumistore' | 'canboso' | 'vuavia' | 'nghienai' | 'lehai';
 export type FilterTab =
   'ALL' | 'ACTIVE' | 'DISABLED' | 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNPRICED' | 'ATTENTION';
 export type SortField = 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
@@ -36,7 +36,8 @@ export function parseCatalogQuery(query: string): CatalogQueryState {
       supplier === 'sumistore' ||
       supplier === 'canboso' ||
       supplier === 'vuavia' ||
-      supplier === 'nghienai'
+      supplier === 'nghienai' ||
+      supplier === 'lehai'
         ? supplier
         : 'ALL',
     search: (p.get('search') ?? '').slice(0, 200),

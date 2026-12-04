@@ -49,6 +49,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   getNghienaiStatus: AdminDataProvider['getNghienaiStatus'];
   getNghienaiBalance: AdminDataProvider['getNghienaiBalance'];
   refreshNghienai: AdminDataProvider['refreshNghienai'];
+  getLehaiStatus: AdminDataProvider['getLehaiStatus'];
+  getLehaiBalance: AdminDataProvider['getLehaiBalance'];
+  refreshLehai: AdminDataProvider['refreshLehai'];
   getCatalogSyncRun: AdminDataProvider['getCatalogSyncRun'];
   getCatalogSyncRuns: AdminDataProvider['getCatalogSyncRuns'];
   triggerCatalogSync: AdminDataProvider['triggerCatalogSync'];
@@ -129,6 +132,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     this.getNghienaiStatus = provider.getNghienaiStatus;
     this.getNghienaiBalance = provider.getNghienaiBalance;
     this.refreshNghienai = provider.refreshNghienai;
+    this.getLehaiStatus = provider.getLehaiStatus;
+    this.getLehaiBalance = provider.getLehaiBalance;
+    this.refreshLehai = provider.refreshLehai;
     this.getCatalogSyncRun = provider.getCatalogSyncRun;
     this.getCatalogSyncRuns = provider.getCatalogSyncRuns;
     this.triggerCatalogSync = provider.triggerCatalogSync;

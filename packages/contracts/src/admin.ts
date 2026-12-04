@@ -247,6 +247,7 @@ const SYNC_MANAGED_SUPPLIERS = new Set<CatalogSupplierId>([
   'canboso',
   'vuavia',
   'nghienai',
+  'lehai',
 ]);
 
 export function isValidSupplierSyncInterval(value: unknown): value is number {

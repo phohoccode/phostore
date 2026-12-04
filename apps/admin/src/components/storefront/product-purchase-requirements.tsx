@@ -19,6 +19,7 @@ export function validatePurchaseInputs(
   purchaseRequirements: {
     customerEmail?: boolean;
     customerAccounts?: boolean;
+    customerAccountEmailFormat?: boolean;
     slotMonths?: boolean;
     allowedMonths?: readonly number[];
     quantityFixed?: number;
@@ -49,6 +50,7 @@ export function validatePurchaseInputs(
   const needsAccounts = Boolean(
     purchaseRequirements?.customerAccounts || normalizedType === 'upgrade_account',
   );
+  const accountsAreEmails = Boolean(purchaseRequirements?.customerAccountEmailFormat);
 
   if (needsEmail) {
     const email = (inputs.customerEmail || '').trim();
@@ -75,17 +77,30 @@ export function validatePurchaseInputs(
 
   if (needsAccounts) {
     const accounts = inputs.customerAccounts || [];
+    const accountsAreEmails = Boolean(purchaseRequirements?.customerAccountEmailFormat);
     if (accounts.length !== quantity) {
-      errors.customerAccounts = `Vui lòng nhập đủ ${quantity} tài khoản cần nâng cấp (hiện có ${accounts.length}).`;
+      errors.customerAccounts = accountsAreEmails
+        ? `Vui lòng nhập đủ ${quantity} địa chỉ email nhận lời mời (hiện có ${accounts.length}).`
+        : `Vui lòng nhập đủ ${quantity} tài khoản cần nâng cấp (hiện có ${accounts.length}).`;
     } else {
       const trimmedAccounts = accounts.map((acc) => (acc || '').trim());
       const hasEmpty = trimmedAccounts.some((acc) => acc.length === 0);
       if (hasEmpty) {
-        errors.customerAccounts = 'Tài khoản không được để trống.';
+        errors.customerAccounts = accountsAreEmails
+          ? 'Địa chỉ email không được để trống.'
+          : 'Tài khoản không được để trống.';
+      } else if (
+        accountsAreEmails &&
+        trimmedAccounts.some((acc) => acc.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(acc))
+      ) {
+        errors.customerAccounts =
+          'Mỗi dòng phải là một địa chỉ email hợp lệ (ví dụ: name@example.com).';
       } else {
         const uniqueSet = new Set(trimmedAccounts.map((a) => a.toLowerCase()));
         if (uniqueSet.size !== trimmedAccounts.length) {
-          errors.customerAccounts = 'Các tài khoản không được trùng lặp nhau.';
+          errors.customerAccounts = accountsAreEmails
+            ? 'Các địa chỉ email không được trùng lặp nhau.'
+            : 'Các tài khoản không được trùng lặp nhau.';
         }
       }
     }
@@ -102,6 +117,7 @@ export interface ProductPurchaseRequirementsProps {
   purchaseRequirements?: {
     customerEmail?: boolean;
     customerAccounts?: boolean;
+    customerAccountEmailFormat?: boolean;
     slotMonths?: boolean;
     allowedMonths?: readonly number[];
     quantityFixed?: number;
@@ -138,6 +154,7 @@ export function ProductPurchaseRequirements({
   const needsAccounts = Boolean(
     purchaseRequirements?.customerAccounts || normalizedType === 'upgrade_account',
   );
+  const accountsAreEmails = Boolean(purchaseRequirements?.customerAccountEmailFormat);
 
   const allowedMonths =
     purchaseRequirements?.allowedMonths && purchaseRequirements.allowedMonths.length > 0
@@ -277,15 +294,20 @@ export function ProductPurchaseRequirements({
         </div>
       )}
 
-      {/* Customer Accounts Inputs for upgrade_account */}
+      {/* Customer Accounts Inputs for upgrade_account / multi-email invite */}
       {needsAccounts && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <label className="block text-xs font-semibold text-slate-700">
-              Danh sách tài khoản cần nâng cấp <span className="text-rose-500">*</span>
+              {accountsAreEmails
+                ? 'Danh sách email nhận lời mời kích hoạt'
+                : 'Danh sách tài khoản cần nâng cấp'}{' '}
+              <span className="text-rose-500">*</span>
             </label>
             <span className="text-[11px] text-slate-500">
-              Yêu cầu {quantity} tài khoản tương ứng số lượng mua
+              {accountsAreEmails
+                ? `Yêu cầu ${quantity} email không trùng nhau`
+                : `Yêu cầu ${quantity} tài khoản tương ứng số lượng mua`}
             </span>
           </div>
 
@@ -295,14 +317,18 @@ export function ProductPurchaseRequirements({
               return (
                 <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                   <span className="text-[11px] font-semibold text-slate-500 sm:text-slate-400 sm:w-20 shrink-0 sm:text-right">
-                    Tài khoản {idx + 1}:
+                    {accountsAreEmails ? `Email ${idx + 1}:` : `Tài khoản ${idx + 1}:`}
                   </span>
                   <input
-                    type="text"
+                    type={accountsAreEmails ? 'email' : 'text'}
                     disabled={disabled}
                     value={val}
                     onChange={(e) => handleAccountChange(idx, e.target.value)}
-                    placeholder={`ID / Username / Email tài khoản ${idx + 1}`}
+                    placeholder={
+                      accountsAreEmails
+                        ? `ví dụ: email_${idx + 1}@gmail.com`
+                        : `ID / Username / Email tài khoản ${idx + 1}`
+                    }
                     className="form-field w-full sm:flex-1 min-w-0 px-3 border border-slate-200 bg-slate-50/50 hover:border-slate-300 text-xs text-slate-900 transition-colors"
                   />
                 </div>

@@ -206,6 +206,7 @@ export type PublicCatalogCategory = {
 export type PurchaseRequirements = {
   customerEmail?: boolean;
   customerAccounts?: boolean;
+  customerAccountEmailFormat?: boolean;
   slotMonths?: boolean;
   allowedMonths?: readonly number[];
   quantityFixed?: number;

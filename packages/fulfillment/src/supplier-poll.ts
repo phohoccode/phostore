@@ -31,7 +31,7 @@ export async function pollPendingSupplierOrders(repo: FulfillmentRepository) {
       const row = (
         await c.query(
           `UPDATE supplier_purchases SET supplier_poll_count=supplier_poll_count+1,
-        supplier_next_poll_at=clock_timestamp()+make_interval(secs=>LEAST(300,30*power(2,LEAST(supplier_poll_count,4)))::integer)
+        supplier_next_poll_at=clock_timestamp()+make_interval(secs=>CASE WHEN supplier_id='lehai' THEN LEAST(60,5*power(2,LEAST(supplier_poll_count,4)))::integer ELSE LEAST(300,30*power(2,LEAST(supplier_poll_count,4)))::integer END)
         WHERE id=$1 AND state='RECONCILING' AND supplier_poll_enabled AND supplier_poll_count<20
           AND supplier_next_poll_at<=clock_timestamp() RETURNING *`,
           [candidate.id],

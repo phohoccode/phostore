@@ -97,6 +97,7 @@ export type PaymentOptions = {
   purchaseRuntimeEnabled?: boolean;
   canbosoPurchaseEnabled?: boolean;
   nghienaiPurchaseEnabled?: boolean;
+  lehaiPurchaseEnabled?: boolean;
   purchaseInputKeys?: ReturnType<typeof loadFulfillmentKeyring>;
   logger?: PaymentLogger;
   walletTopupEnabled?: boolean;

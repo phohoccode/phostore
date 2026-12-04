@@ -33,6 +33,11 @@ const nghienai: WalletSource = {
   supplierName: 'NghienAI',
   errorPrefix: 'NGHIENAI',
 };
+const lehai: WalletSource = {
+  supplierId: 'lehai',
+  supplierName: 'LeHai Premium',
+  errorPrefix: 'LEHAI',
+};
 
 function errorKind(code: string | null, prefix: string): SupplierWalletInput['errorKind'] {
   if (!code) return null;
@@ -162,4 +167,12 @@ export function toNghienaiWalletViewModel(
   options?: SupplierWalletOptions,
 ) {
   return toAttemptedSnapshotWalletViewModel(nghienai, snapshot, errorNote, options);
+}
+
+export function toLehaiWalletViewModel(
+  snapshot: WalletSnapshot | null,
+  errorNote?: string | null,
+  options?: SupplierWalletOptions,
+) {
+  return toAttemptedSnapshotWalletViewModel(lehai, snapshot, errorNote, options);
 }

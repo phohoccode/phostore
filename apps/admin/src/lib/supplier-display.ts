@@ -3,6 +3,7 @@ const KNOWN_SUPPLIER_LABELS = new Map([
   ['canboso', 'CanBoSo'],
   ['vuavia', 'Vuavia'],
   ['nghienai', 'NghienAI'],
+  ['lehai', 'LeHai Premium'],
 ]);
 
 /**
