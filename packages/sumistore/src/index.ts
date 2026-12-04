@@ -383,6 +383,7 @@ export * from './nghienai/nghienai.client.js';
 export * from './nghienai/nghienai.adapter.js';
 export * from './nghienai/nghienai.purchase.js';
 export * from './lehai/lehai.schema.js';
+export * from './lehai/lehai.category.js';
 export * from './lehai/lehai.client.js';
 export * from './lehai/lehai.adapter.js';
 export * from './lehai/lehai.purchase.js';

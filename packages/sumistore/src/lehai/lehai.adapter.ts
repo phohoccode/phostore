@@ -10,6 +10,7 @@ import type {
 import { SupplierError } from '../core/supplier.errors.js';
 import { LehaiClient, LehaiError } from './lehai.client.js';
 import { stripTgEmojiMarkup, type LehaiBuyerProduct } from './lehai.schema.js';
+import { classifyLehaiCategory } from './lehai.category.js';
 import { LehaiPurchaseProvider } from './lehai.purchase.js';
 
 function mapProductTypeAndRequirements(product: LehaiBuyerProduct) {
@@ -92,6 +93,7 @@ export class LehaiSupplierAdapter implements RegisteredSupplierAdapter {
     const title = stripTgEmojiMarkup(product.product_name) || product._id;
     const description = stripTgEmojiMarkup(product.description) || null;
     const available = product.stats.available;
+    const category = classifyLehaiCategory(product);
 
     return {
       supplierId: this.id,
@@ -106,6 +108,8 @@ export class LehaiSupplierAdapter implements RegisteredSupplierAdapter {
       stockCount: available,
       stockStatus: available > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
       metadata: {
+        categoryId: category.id,
+        categoryName: category.name,
         lehaiPurchaseType: product.purchaseType,
         purchaseEndpoint: product.purchaseEndpoint,
         asynchronousDelivery: product.asynchronousDelivery,
@@ -124,12 +128,16 @@ export class LehaiSupplierAdapter implements RegisteredSupplierAdapter {
       offer.price.currency === 'VND' && /^\d+$/.test(offer.price.amount)
         ? Number(offer.price.amount)
         : null;
+    const categoryId =
+      typeof offer.metadata.categoryId === 'string' ? offer.metadata.categoryId : null;
+    const categoryName =
+      typeof offer.metadata.categoryName === 'string' ? offer.metadata.categoryName : null;
     return {
       externalId: offer.externalId,
       title: offer.title,
       description: offer.description,
-      categoryId: null,
-      categoryName: null,
+      categoryId,
+      categoryName,
       costVnd: numericCost !== null && Number.isSafeInteger(numericCost) ? numericCost : null,
       stockCount: offer.stockCount,
       stockStatus: offer.stockStatus,

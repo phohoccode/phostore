@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { LehaiClient, LehaiError } from './lehai.client.js';
 import { LehaiSupplierAdapter, createLehaiSupplierAdapter } from './lehai.adapter.js';
 import { stripTgEmojiMarkup } from './lehai.schema.js';
+import { classifyLehaiCategory } from './lehai.category.js';
 import { LehaiPurchaseProvider, lehaiPurchaseInputFingerprint } from './lehai.purchase.js';
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -110,6 +111,8 @@ test('LehaiSupplierAdapter maps instant, slot, chatgpt_business, and flags unsup
   assert.equal(offers[0]!.productType, 'account');
   assert.equal(offers[0]!.price.amount, '50000');
   assert.equal(offers[0]!.stockCount, 12);
+  assert.equal(offers[0]!.metadata.categoryId, 'chatgpt');
+  assert.equal(offers[0]!.metadata.categoryName, 'ChatGPT');
 
   assert.equal(offers[1]!.productType, 'slot');
   assert.deepEqual(offers[1]!.metadata.purchaseRequirements, {
@@ -123,6 +126,8 @@ test('LehaiSupplierAdapter maps instant, slot, chatgpt_business, and flags unsup
     customerAccountEmailFormat: true,
   });
   assert.equal(offers[2]!.metadata.lehaiPurchaseType, 'chatgpt_business');
+  assert.equal(offers[2]!.metadata.categoryId, 'chatgpt');
+  assert.equal(offers[2]!.metadata.categoryName, 'ChatGPT');
 
   assert.equal(offers[3]!.metadata.unsupportedReason, 'SLOT_MONTHS_UNVERIFIED');
 
@@ -354,6 +359,48 @@ test('LehaiClient propagates 429 Retry-After metadata', async () => {
       error.httpStatus === 429 &&
       error.retryAfterMs === 15000,
   );
+});
+
+test('classifyLehaiCategory maps brand keywords, tools, emoji-id fallback, and default fallback', () => {
+  const cases: Array<
+    [
+      { _id: string; product_name: string; icon?: string; purchaseType: 'instant' | 'chatgpt_business' },
+      { id: string; name: string },
+    ]
+  > = [
+    [{ _id: 'gptapbh1d', product_name: 'GPT PLUS GGPAY BH1D', purchaseType: 'instant' }, { id: 'chatgpt', name: 'ChatGPT' }],
+    [{ _id: 'sms_chatgpt_us', product_name: 'Thuê số xác minh Codex', purchaseType: 'instant' }, { id: 'chatgpt', name: 'ChatGPT' }],
+    [{ _id: 'biz_custom', product_name: 'Team Invite', purchaseType: 'chatgpt_business' }, { id: 'chatgpt', name: 'ChatGPT' }],
+    [{ _id: 'tool_regchatgpt', product_name: 'TOOL REG CHATGPT BỀN', purchaseType: 'instant' }, { id: 'automation_tools', name: 'Công cụ tự động hóa' }],
+    [{ _id: 'tool_gemini18m', product_name: ' JIO GEMINI LINK EXTRACTOR', purchaseType: 'instant' }, { id: 'automation_tools', name: 'Công cụ tự động hóa' }],
+    [{ _id: 'cdk_xiaomi', product_name: 'CDK GG Pro Xiaomi 3M NW', purchaseType: 'instant' }, { id: 'gemini', name: 'Gemini' }],
+    [{ _id: 'sale_link6mplus', product_name: 'Link GG Plus 6M', purchaseType: 'instant' }, { id: 'gemini', name: 'Gemini' }],
+    [{ _id: 'capcutpro1m', product_name: 'Capcut Pro Team 1M BHF', purchaseType: 'instant' }, { id: 'capcut', name: 'CapCut' }],
+    [{ _id: 'canvaprobhf', product_name: 'Slot Canva Pro 1Y BHF', purchaseType: 'instant' }, { id: 'canva', name: 'Canva' }],
+    [{ _id: 'notionbusi3m', product_name: 'Code Notion Business 3M NW', purchaseType: 'instant' }, { id: 'notion', name: 'Notion' }],
+    [{ _id: 'grokcursor', product_name: 'Grok + Cursor Premium 1M(W3D)', purchaseType: 'instant' }, { id: 'grok', name: 'Grok' }],
+    [{ _id: 'slotm365_1ybhf', product_name: 'Slot M365 1Y BHF', purchaseType: 'instant' }, { id: 'microsoft_365', name: 'Microsoft 365' }],
+    [{ _id: 'ytb_6m_bhff', product_name: 'Slot YTB 6M Premium BHF ', purchaseType: 'instant' }, { id: 'youtube', name: 'YouTube' }],
+    [{ _id: 'link_super_duolingo_12m', product_name: 'Link Super 12M NW', purchaseType: 'instant' }, { id: 'duolingo', name: 'Duolingo' }],
+    [{ _id: 'locketgold', product_name: 'Nâng Locket Gold 1 Năm', purchaseType: 'instant' }, { id: 'locket', name: 'Locket' }],
+    [{ _id: 'linkedin_car3m', product_name: 'Promo Linkedin Career 3M NW', purchaseType: 'instant' }, { id: 'linkedin', name: 'LinkedIn' }],
+    [{ _id: 'museai1b', product_name: 'MUSE AI 1B TOKEN NW', purchaseType: 'instant' }, { id: 'muse_ai', name: 'Muse AI' }],
+    [{ _id: 'cookienetflix', product_name: 'NETFLIX PREMIUM 4K 1 THÁNG FW', purchaseType: 'instant' }, { id: 'netflix', name: 'Netflix' }],
+    [{ _id: 'promo_go_mexico', product_name: 'Hotmail trắng live 6-12m', purchaseType: 'instant' }, { id: 'hotmail', name: 'Hotmail' }],
+    [
+      {
+        _id: 'mystery_sku',
+        product_name: 'Gói bí ẩn',
+        icon: '<tg-emoji emoji-id="5364339557712020484"></tg-emoji>',
+        purchaseType: 'instant',
+      },
+      { id: 'capcut', name: 'CapCut' },
+    ],
+    [{ _id: 'testapi', product_name: 'test api', icon: '📦', purchaseType: 'instant' }, { id: 'other', name: 'Sản phẩm khác' }],
+  ];
+  for (const [input, expected] of cases) {
+    assert.deepEqual(classifyLehaiCategory(input), expected, `Mismatch for ${input._id}`);
+  }
 });
 
 void LehaiClient;
