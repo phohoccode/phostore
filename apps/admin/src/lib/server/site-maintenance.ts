@@ -4,10 +4,7 @@ import {
   type PublicWebsiteMaintenanceDto,
 } from '@sumistore/contracts';
 
-const LOCAL_CACHE_TTL_MS = 2_000;
 const FETCH_TIMEOUT_MS = 1_500;
-
-let cachedState: { data: PublicWebsiteMaintenanceDto; expiresAt: number } | null = null;
 
 export function defaultWebsiteMaintenanceState(): PublicWebsiteMaintenanceDto {
   return {
@@ -19,9 +16,8 @@ export function defaultWebsiteMaintenanceState(): PublicWebsiteMaintenanceDto {
   };
 }
 
-export function invalidateLocalWebsiteMaintenanceCache(): void {
-  cachedState = null;
-}
+/** No-op kept for call-site compatibility; apps/api owns the authoritative in-memory cache with instant invalidation on write. */
+export function invalidateLocalWebsiteMaintenanceCache(): void {}
 
 function resolveApiOrigin(): string {
   return (
@@ -36,13 +32,9 @@ function resolveApiOrigin(): string {
  * Fail-open by design: if the internal API is temporarily unreachable, returns `enabled: false`
  * so a transient network hiccup never accidentally locks out the storefront.
  */
-export async function getPublicWebsiteMaintenance(options?: {
+export async function getPublicWebsiteMaintenance(_options?: {
   bypassCache?: boolean;
 }): Promise<PublicWebsiteMaintenanceDto> {
-  if (!options?.bypassCache && cachedState && Date.now() < cachedState.expiresAt) {
-    return cachedState.data;
-  }
-
   try {
     const response = await fetch(`${resolveApiOrigin()}/api/public/site-maintenance`, {
       method: 'GET',
@@ -57,7 +49,7 @@ export async function getPublicWebsiteMaintenance(options?: {
 
     const json = (await response.json()) as { data?: Partial<PublicWebsiteMaintenanceDto> };
     const payload = json?.data;
-    const normalized: PublicWebsiteMaintenanceDto = {
+    return {
       enabled: Boolean(payload?.enabled),
       title:
         typeof payload?.title === 'string' && payload.title.trim().length > 0
@@ -73,12 +65,6 @@ export async function getPublicWebsiteMaintenance(options?: {
           : null,
       updatedAt: typeof payload?.updatedAt === 'string' ? payload.updatedAt : null,
     };
-
-    cachedState = {
-      data: normalized,
-      expiresAt: Date.now() + LOCAL_CACHE_TTL_MS,
-    };
-    return normalized;
   } catch {
     return defaultWebsiteMaintenanceState();
   }

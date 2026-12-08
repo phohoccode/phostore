@@ -1,8 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowLeft, Mail, Phone, ShieldCheck, Wrench } from 'lucide-react';
+import type { PublicWebsiteMaintenanceDto } from '@sumistore/contracts';
 import { getPublicWebsiteMaintenance } from '@/lib/server/site-maintenance';
 import { getSiteLegalConfig } from '@/config/site-legal';
 import { SupportContactLinks } from '@/components/storefront/support-contact-links';
@@ -35,17 +37,36 @@ function formatVietnamDateTime(iso: string | null): string | null {
   }).format(date);
 }
 
+function parseMaintenanceHeader(raw: string | null): PublicWebsiteMaintenanceDto | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(decodeURIComponent(raw)) as Partial<PublicWebsiteMaintenanceDto>;
+    if (typeof parsed?.title !== 'string' || typeof parsed?.message !== 'string') return null;
+    return {
+      enabled: Boolean(parsed.enabled),
+      title: parsed.title,
+      message: parsed.message,
+      expectedEndAt: typeof parsed.expectedEndAt === 'string' ? parsed.expectedEndAt : null,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default async function MaintenancePage({
   searchParams,
 }: {
   searchParams?: Promise<{ preview?: string }>;
 }) {
-  const resolvedParams = searchParams ? await searchParams : undefined;
-  const isPreview = resolvedParams?.preview === '1';
-  const [maintenance, legal] = await Promise.all([
-    getPublicWebsiteMaintenance({ bypassCache: true }),
-    Promise.resolve(getSiteLegalConfig()),
+  const [resolvedParams, headerStore] = await Promise.all([
+    searchParams ?? Promise.resolve(undefined),
+    headers(),
   ]);
+  const isPreview = resolvedParams?.preview === '1';
+  const fromMiddleware = parseMaintenanceHeader(headerStore.get('x-site-maintenance-payload'));
+  const maintenance = fromMiddleware ?? (await getPublicWebsiteMaintenance({ bypassCache: true }));
+  const legal = getSiteLegalConfig();
   const formattedTargetTime = formatVietnamDateTime(maintenance.expectedEndAt);
 
   return (

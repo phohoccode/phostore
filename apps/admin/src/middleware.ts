@@ -45,8 +45,14 @@ async function verifyAuthenticatedAdminSession(request: NextRequest): Promise<bo
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Never intercept exempt routes (/admin/*, /api/admin/*, /policies/*, /support/complaints, health, assets)
+  // Never intercept exempt routes (/admin/*, /api/admin/*, /policies/*, /support/complaints, health, assets).
+  // Strip any client-supplied internal maintenance payload header so /maintenance cannot be spoofed.
   if (isMaintenanceExemptPath(pathname)) {
+    if (request.headers.has('x-site-maintenance-payload')) {
+      const cleaned = new Headers(request.headers);
+      cleaned.delete('x-site-maintenance-payload');
+      return NextResponse.next({ request: { headers: cleaned } });
+    }
     return NextResponse.next();
   }
 
@@ -99,9 +105,13 @@ export async function middleware(request: NextRequest) {
     );
   }
 
-  // Rewrite customer storefront pages internally to /maintenance with HTTP 503 (preserving original URL for SEO)
+  // Rewrite customer storefront pages internally to /maintenance with HTTP 503 (preserving original URL for SEO).
+  // Forward the already-fetched maintenance payload so /maintenance renders immediately without a second fetch.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-site-maintenance-payload', encodeURIComponent(JSON.stringify(maintenance)));
   const maintenanceUrl = new URL('/maintenance', request.url);
   const response = NextResponse.rewrite(maintenanceUrl, {
+    request: { headers: requestHeaders },
     status: 503,
     headers: {
       'cache-control': 'no-store',
