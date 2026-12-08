@@ -147,12 +147,15 @@ async function main() {
   const footerTextLower = footerText.toLowerCase();
   const hasBrand = footerText.includes('PhoStore');
   const hasPolicies =
-    footerTextLower.includes('điều khoản sử dụng') &&
-    footerTextLower.includes('bảo mật dữ liệu cá nhân');
+    footerTextLower.includes('thông tin về chủ quản nền tảng') &&
+    footerTextLower.includes('chính sách bảo mật') &&
+    footerTextLower.includes('quyền và nghĩa vụ của các bên') &&
+    footerTextLower.includes('chính sách về ưu tiên hiển thị') &&
+    footerTextLower.includes('chấm dứt dịch vụ & hoàn tiền');
   const hasSupport =
     footerTextLower.includes('hướng dẫn mua hàng') &&
     footerTextLower.includes('tra cứu đơn hàng');
-  const hasLegal = footerTextLower.includes('thông tin chủ thể');
+  const hasLegal = footerTextLower.includes('thông tin chủ quản');
   const hasBctSeal = footerText.includes('ĐÃ THÔNG BÁO') || footerText.includes('ĐÃ ĐĂNG KÝ');
 
   console.log('Footer sections check:');
@@ -255,7 +258,23 @@ async function main() {
 
   console.log('7. Testing Responsive Across Required Breakpoints (375px, 768px, 1280px, 1440px)...');
   const breakpoints = [375, 768, 1280, 1440];
-  const pagesToTest = ['/', '/policies', '/policies/terms', '/policies/payment', '/guide/purchase'];
+  const pagesToTest = [
+    '/',
+    '/policies',
+    '/policies/owner',
+    '/policies/privacy',
+    '/policies/terms',
+    '/support/complaints',
+    '/policies/pricing',
+    '/policies/conditions',
+    '/policies/payment',
+    '/policies/display-priority',
+    '/policies/delivery',
+    '/policies/refund',
+    '/policies/service-delivery',
+    '/policies/service-termination',
+    '/guide/purchase',
+  ];
 
   for (const bp of breakpoints) {
     await page.setViewportSize({ width: bp, height: 800 });

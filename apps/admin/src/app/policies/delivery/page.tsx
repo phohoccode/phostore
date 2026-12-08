@@ -2,157 +2,163 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
-  title: 'Chính sách giao nhận sản phẩm số | PhoStore',
+  title: 'Chính sách giao hàng | PhoStore',
   description:
-    'Quy định về phương thức bàn giao trực tuyến, tải tệp tin bản quyền (.ZIP) và thời gian hoàn thành giao hàng số tại PhoStore.',
+    'Quy định về phương thức bàn giao hàng hóa số trực tuyến, thời hạn ước tính giao hàng, giới hạn địa lý và chính sách kiểm tra khi nhận hàng theo Điều 13 Nghị định số 248/2026/NĐ-CP.',
 };
 
 const TOC = [
-  { id: 'dac-thu-san-pham', title: '1. Đặc thù sản phẩm số & Phạm vi giao nhận' },
-  { id: 'phuong-thuc-giao-nhan', title: '2. Các phương thức bàn giao chính thức' },
-  { id: 'thoi-gian-ban-giao', title: '3. Thời gian xử lý & Bàn giao sản phẩm' },
-  { id: 'kiem-tra-tiep-nhan', title: '4. Hướng dẫn kiểm tra & Tiếp nhận tài nguyên' },
-  { id: 'su-co-giao-hang', title: '5. Xử lý sự cố chậm trễ hoặc giao hàng gián đoạn' },
-  { id: 'cham-dut-cung-cap', title: '6. Tạm ngưng, chấm dứt dịch vụ & Lưu trữ tệp' },
+  { id: 'phuong-thuc-giao-hang', title: '1. Phương thức giao hàng điện tử trực tuyến' },
+  { id: 'thoi-han-uoc-tinh', title: '2. Thời hạn ước tính cho việc giao hàng' },
+  { id: 'gioi-han-dia-ly', title: '3. Giới hạn về mặt địa lý cho việc giao hàng' },
+  { id: 'chinh-sach-kiem-hang', title: '4. Chính sách kiểm tra hàng hóa số khi tiếp nhận' },
+  { id: 'xu-ly-su-co-giao-hang', title: '5. Trách nhiệm xử lý khi giao hàng chậm trễ hoặc gián đoạn' },
 ];
 
 export default function DeliveryPolicyPage() {
   return (
     <PolicyLayout
-      badge="Phương thức cung ứng dịch vụ"
-      title="Chính sách giao nhận sản phẩm số"
-      description="Quy chế bàn giao trực tuyến tài nguyên số, bản quyền phần mềm và tệp tin điện tử tại website PhoStore."
-      lastUpdated="01/12/2026"
+      badge="Điều 13 • Nghị định 248/2026/NĐ-CP"
+      title="Chính sách giao hàng"
+      description="Quy định công khai về phương thức giao nhận hàng hóa số trực tuyến, thời hạn ước tính, giới hạn địa lý và chính sách kiểm tra khi nhận tại nền tảng PhoStore."
+      lastUpdated="08/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
-        {/* Section 1 */}
-        <section id="dac-thu-san-pham" className="space-y-3">
+        <p>
+          Chính sách giao hàng này được xây dựng và công bố theo{' '}
+          <strong>Điều 13 Nghị định số 248/2026/NĐ-CP ngày 30/6/2026</strong> áp dụng đối với các
+          sản phẩm số (tệp tin dữ liệu <code>.ZIP</code>, mã bản quyền kích hoạt, tài nguyên lập
+          trình) kinh doanh trực tiếp trên nền tảng PhoStore.
+        </p>
+
+        {/* 1. Phương thức giao hàng */}
+        <section id="phuong-thuc-giao-hang" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            1. Đặc thù sản phẩm số & Phạm vi giao nhận
+            1. Phương thức giao hàng điện tử trực tuyến
           </h2>
           <div className="rounded-none border-l-2 border-blue-500 bg-blue-50/60 p-4 space-y-1.5">
-            <span className="font-bold text-blue-950 block">Phân phối hoàn toàn trên không gian số:</span>
-            <p className="text-xs text-blue-900">
-              Các sản phẩm và dịch vụ được cung cấp trên website PhoStore là <strong>hàng hóa và dịch vụ số</strong> (digital goods).
-              PhoStore <strong>không áp dụng hình thức vận chuyển cơ học/vật lý</strong> qua bưu điện hoặc các hãng chuyển phát thông thường.
+            <span className="font-bold text-blue-950 block">Giao nhận hoàn toàn bằng phương thức điện tử (Phí giao hàng: 0 ₫):</span>
+            <p className="text-xs text-blue-900 leading-relaxed">
+              Toàn bộ sản phẩm trên PhoStore là hàng hóa số được bàn giao trực tuyến ngay trên hệ
+              thống của nền tảng. PhoStore không kinh doanh hàng hóa vật lý và không phát sinh hoạt
+              động giao nhận qua đơn vị bưu chính/vận chuyển vật lý.
             </p>
           </div>
-          <p>
-            Phạm vi sản phẩm bao gồm: tệp tin dữ liệu, mã bản quyền kích hoạt phần mềm, tài khoản dịch vụ bản quyền và các gói tài nguyên lập trình.
-          </p>
-        </section>
-
-        {/* Section 2 */}
-        <section id="phuong-thuc-giao-nhan" className="space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            2. Các phương thức bàn giao chính thức
-          </h2>
-          <p>
-            Khách hàng sau khi hoàn tất thanh toán có thể tiếp nhận sản phẩm số thông qua các kênh chính thức sau:
-          </p>
+          <p>Sau khi thanh toán được xác nhận thành công, hàng hóa số được bàn giao qua các kênh sau:</p>
           <ul className="list-disc pl-5 space-y-2 text-slate-600">
             <li>
-              <strong>Cấp phát trực tiếp trên trang chi tiết đơn hàng:</strong> Sau khi cổng payOS xác nhận thanh toán, hệ thống hiển thị trực tiếp dữ liệu bản quyền, thông tin đăng nhập hoặc hướng dẫn kích hoạt ngay trên giao diện web.
+              <strong>Hiển thị trực tiếp tại trang chi tiết đơn hàng:</strong> Mã bản quyền, thông
+              tin kích hoạt và hướng dẫn sử dụng được hiển thị ngay trên giao diện tài khoản của
+              người mua.
             </li>
             <li>
-              <strong>Tải về gói tệp tin bảo mật (.ZIP):</strong> Đối với các gói tài nguyên dạng file, hệ thống chỉ cho phép tải tệp trực tiếp từ phiên đăng nhập hợp lệ của chính bạn để đảm bảo an toàn.
-            </li>
-            <li>
-              <strong>Tra cứu và tải lại tại Khu vực khách hàng:</strong> Khách hàng có thể truy cập bất kỳ lúc nào vào mục{' '}
+              <strong>Tải gói tệp tin bảo mật (<code>.ZIP</code>):</strong> Đối với tài nguyên dạng
+              tệp tin, hệ thống cung cấp nút tải xuống trực tiếp trong phiên đăng nhập hợp lệ của
+              chính người mua tại{' '}
               <Link href="/account/orders" className="text-brand-700 font-semibold hover:underline">
-                Đơn hàng & Bản quyền
-              </Link>{' '}
-              để xem lại toàn bộ lịch sử và tải lại tài nguyên số đã mua.
+                Đơn hàng &amp; Bản quyền
+              </Link>
+              .
             </li>
             <li>
-              <strong>Đồng bộ qua Telegram Bot:</strong> Nếu khách hàng đã liên kết tài khoản, thông báo xác nhận kèm tóm tắt đơn hàng sẽ được gửi trực tiếp về Telegram cá nhân.
+              <strong>Thông báo đồng bộ qua Telegram Bot:</strong> Nếu người mua đã liên kết tài
+              khoản Telegram, hệ thống gửi kèm thông báo xác nhận và thông tin tóm tắt bàn giao đơn
+              hàng.
             </li>
           </ul>
         </section>
 
-        {/* Section 3 */}
-        <section id="thoi-gian-ban-giao" className="space-y-3">
+        {/* 2. Thời hạn ước tính */}
+        <section id="thoi-han-uoc-tinh" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Thời gian xử lý & Bàn giao sản phẩm
+            2. Thời hạn ước tính cho việc giao hàng
           </h2>
           <ul className="list-disc pl-5 space-y-2 text-slate-600">
             <li>
-              <strong>Giao hàng tự động tức thì (Kho có sẵn):</strong> Đối với các sản phẩm có trạng thái còn hàng trong kho tự động, thời gian hoàn thành bàn giao diễn ra từ <strong>5 giây đến 3 phút</strong> ngay sau khi hệ thống ghi nhận thanh toán thành công.
+              <strong>Sản phẩm có sẵn trong kho tự động:</strong> Bàn giao tự động 24/7 trong thời
+              gian ước tính từ <strong>05 giây đến 03 phút</strong> kể từ thời điểm hệ thống xác
+              nhận thanh toán thành công.
             </li>
             <li>
-              <strong>Giao hàng cần xử lý kỹ thuật / Đặt trước:</strong> Đối với một số dịch vụ đòi hỏi thao tác kích hoạt chuyên biệt từ đối tác quốc tế hoặc sản phẩm tạm hết kho tự động, thời gian bàn giao dự kiến từ <strong>15 phút đến tối đa 24 giờ</strong>. Nhân viên hỗ trợ sẽ thông báo cụ thể thời gian tới khách hàng qua kênh Telegram hoặc email.
+              <strong>Sản phẩm cần xử lý kỹ thuật / xác nhận từ đối tác:</strong> Thời hạn ước tính
+              từ <strong>15 phút đến tối đa 24 giờ</strong> kể từ khi thanh toán thành công. Thời
+              gian dự kiến cụ thể được thông báo rõ trên trang chi tiết sản phẩm và gửi tới người
+              mua qua Email hoặc Telegram.
             </li>
           </ul>
         </section>
 
-        {/* Section 4 */}
-        <section id="kiem-tra-tiep-nhan" className="space-y-3">
+        {/* 3. Giới hạn địa lý */}
+        <section id="gioi-han-dia-ly" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            4. Hướng dẫn kiểm tra & Tiếp nhận tài nguyên
+            3. Giới hạn về mặt địa lý cho việc giao hàng
           </h2>
           <p>
-            Khi nhận được thông tin bàn giao sản phẩm số, Quý khách vui lòng thực hiện các bước sau:
+            Việc bàn giao hàng hóa số được thực hiện trực tuyến trên toàn lãnh thổ Việt Nam (không
+            giới hạn tỉnh/thành phố) miễn là người mua có kết nối Internet và hoàn tất thanh toán
+            bằng Đồng Việt Nam (VND). Đối với các mã bản quyền phần mềm có giới hạn vùng kích hoạt
+            theo quy định của nhà phát triển gốc (nếu có), phạm vi khu vực áp dụng luôn được ghi rõ
+            tại phần mô tả trang chi tiết từng sản phẩm trước khi người mua đặt hàng.
           </p>
+        </section>
+
+        {/* 4. Chính sách kiểm hàng */}
+        <section id="chinh-sach-kiem-hang" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            4. Chính sách kiểm tra hàng hóa số khi tiếp nhận
+          </h2>
+          <p>Ngay khi nhận được thông tin bàn giao hoặc tệp tin tải về, người mua thực hiện kiểm tra theo các bước:</p>
           <ol className="list-decimal pl-5 space-y-1.5 text-slate-600">
-            <li>Kiểm tra tính nguyên vẹn của thông tin hoặc tệp tin .ZIP tải về.</li>
-            <li>Thực hiện kích hoạt hoặc kiểm tra quyền truy cập theo hướng dẫn đính kèm trên đơn hàng.</li>
-            <li>Tải về và sao lưu dữ liệu dự phòng vào thiết bị an toàn của cá nhân.</li>
+            <li>
+              Đối chiếu đúng tên gói sản phẩm, số lượng, định dạng tệp tin (<code>.ZIP</code>) và
+              thông số kỹ thuật so với đơn đặt hàng.
+            </li>
+            <li>
+              Kiểm tra khả năng giải nén tệp tin, tính hợp lệ của mã bản quyền hoặc thông tin kích
+              hoạt theo hướng dẫn đính kèm trên trang chi tiết đơn hàng.
+            </li>
+            <li>
+              Lưu trữ bản sao dự phòng trên thiết bị cá nhân. Ngoài ra, lịch sử đơn hàng và liên kết
+              tải tệp vẫn được lưu giữ trên tài khoản PhoStore tối thiểu <strong>03 năm</strong> kể
+              từ ngày giao dịch.
+            </li>
+            <li>
+              Nếu phát hiện tệp tin lỗi, mã kích hoạt không hợp lệ hoặc sai khác so với mô tả, người
+              mua thông báo ngay cho bộ phận hỗ trợ để được đổi mới hoặc hoàn tiền 100% theo{' '}
+              <Link href="/policies/refund" className="text-brand-700 font-semibold hover:underline">
+                Chính sách về đổi trả hàng và hoàn tiền
+              </Link>
+              .
+            </li>
           </ol>
         </section>
 
-        {/* Section 5 */}
-        <section id="su-co-giao-hang" className="space-y-3">
+        {/* 5. Xử lý sự cố giao hàng */}
+        <section id="xu-ly-su-co-giao-hang" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            5. Xử lý sự cố chậm trễ hoặc giao hàng gián đoạn
+            5. Trách nhiệm xử lý khi giao hàng chậm trễ hoặc gián đoạn
           </h2>
           <p>
-            Trường hợp khách hàng đã thanh toán thành công nhưng đơn hàng gặp sự cố gián đoạn (ví dụ: hệ thống đối tác tạm gián đoạn, lỗi đường truyền hoặc nghẽn mạng):
+            Trường hợp đơn hàng đã thanh toán thành công nhưng quá thời hạn ước tính mà chưa hoàn tất
+            bàn giao do gián đoạn kỹ thuật hoặc hết kho nguồn:
           </p>
-          <ul className="list-disc pl-5 space-y-2 text-slate-600">
+          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>
-              Hệ thống tự động chuyển đơn sang hàng đợi chờ đối soát và bảo toàn trọn vẹn số tiền thanh toán của Quý khách.
+              PhoStore có trách nhiệm chủ động thông báo tình trạng đơn hàng, nguyên nhân chậm trễ và
+              thời gian khắc phục dự kiến cho người mua qua hệ thống đơn hàng, Email hoặc Telegram.
             </li>
             <li>
-              Quý khách vui lòng liên hệ ngay với kỹ thuật viên qua Telegram{' '}
-              <a
-                href="https://t.me/phohoccode"
-                target="_blank"
-                rel="noreferrer"
-                className="text-brand-700 font-semibold hover:underline"
-              >
-                @phohoccode
-              </a>{' '}
-              để được cấp phát thủ công hoặc kích hoạt quyền lợi hoàn tiền nếu kho không thể cung ứng.
+              Nếu PhoStore không thể bàn giao trong vòng <strong>24 giờ</strong> kể từ khi xác nhận
+              thanh toán (hoặc người mua không đồng ý chờ đợi khi quá thời hạn cam kết), người mua
+              có quyền hủy đơn và nhận hoàn trả <strong>100% số tiền đã thanh toán</strong> không
+              mất bất kỳ chi phí nào.
             </li>
           </ul>
-        </section>
-
-        {/* Section 6 */}
-        <section id="cham-dut-cung-cap" className="space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            6. Tạm ngưng, chấm dứt dịch vụ &amp; Lưu trữ tệp bàn giao
-          </h2>
-          <ul className="list-disc pl-5 space-y-2 text-slate-600">
-            <li>
-              <strong>Lưu trữ dữ liệu bàn giao:</strong> Lịch sử đơn hàng và dữ liệu bàn giao sản
-              phẩm số (bao gồm liên kết tải gói tệp <code>.ZIP</code>) được lưu trữ bảo mật trong
-              tài khoản khách hàng tối thiểu <strong>03 năm</strong> kể từ ngày giao dịch phát sinh
-              (trừ trường hợp khách hàng chủ động yêu cầu xóa dữ liệu tài khoản theo Chính sách bảo
-              mật).
-            </li>
-            <li>
-              <strong>Chấm dứt cung cấp dịch vụ:</strong> Quyền sử dụng dịch vụ/bản quyền kết thúc
-              khi hết thời hạn sử dụng ghi trên gói sản phẩm hoặc khi đơn hàng bị chấm dứt do vi phạm
-              điều khoản sử dụng (chi tiết xem tại{' '}
-              <Link href="/policies/refund" className="text-brand-700 font-semibold hover:underline">
-                Chính sách đổi trả &amp; hoàn tiền
-              </Link>
-              ).
-            </li>
-          </ul>
+          <LegalEntityCard />
         </section>
       </div>
     </PolicyLayout>

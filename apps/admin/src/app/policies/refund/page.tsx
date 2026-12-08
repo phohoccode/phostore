@@ -5,121 +5,130 @@ import { PolicyLayout } from '@/components/policy/policy-layout';
 import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
-  title: 'Chính sách đổi trả & hoàn tiền | PhoStore',
+  title: 'Chính sách về đổi trả hàng và hoàn tiền | PhoStore',
   description:
-    'Quy định chi tiết về hủy đơn, chấm dứt dịch vụ, điều kiện đổi mới và thủ tục hoàn tiền cho các giao dịch sản phẩm số tại PhoStore.',
+    'Quy định chi tiết về điều kiện hàng hóa được đổi trả/hoàn tiền, thời hạn yêu cầu, quy trình tiếp nhận xử lý, phương thức thực hiện và chi phí hoàn trả theo Điều 14 Nghị định số 248/2026/NĐ-CP.',
 };
 
 const TOC = [
-  { id: 'nguyen-tac-san-pham-so', title: '1. Nguyên tắc đổi trả đối với sản phẩm số' },
-  { id: 'huy-don-cham-dut-dich-vu', title: '2. Điều kiện hủy đơn & Chấm dứt dịch vụ' },
-  { id: 'dieu-kien-hoan-tien', title: '3. Các trường hợp được chấp nhận hoàn tiền hoặc đổi mới' },
-  { id: 'truong-hop-tu-choi', title: '4. Các trường hợp không áp dụng hoàn tiền' },
-  { id: 'quy-trinh-hoan-tien', title: '5. Quy trình & Phương thức hoàn trả tiền' },
-  { id: 'thoi-gian-xu-ly', title: '6. Thời gian tiếp nhận và xử lý đối soát' },
+  { id: 'dieu-kien-doi-tra-hoan-tien', title: '1. Điều kiện về hàng hóa được đổi trả và hoàn tiền' },
+  { id: 'thoi-han-yeu-cau', title: '2. Thời hạn yêu cầu đổi trả hàng và hoàn tiền' },
+  { id: 'quy-trinh-tiep-nhan-xu-ly', title: '3. Quy trình tiếp nhận và xử lý yêu cầu đổi trả, hoàn tiền' },
+  { id: 'phuong-thuc-doi-tra-hoan-tien', title: '4. Phương thức đổi trả hàng và hoàn tiền' },
+  { id: 'chi-phi-hoan-tra', title: '5. Chi phí hoàn trả của các bên' },
 ];
 
 export default function RefundPolicyPage() {
   return (
     <PolicyLayout
-      badge="Bảo vệ quyền lợi người mua"
-      title="Chính sách đổi trả & hoàn tiền"
-      description="Quy định minh bạch về điều kiện hủy đơn, chấm dứt dịch vụ, đổi trả, bảo hành thay thế và quy trình hoàn tiền cho sản phẩm số tại PhoStore."
-      lastUpdated="01/12/2026"
+      badge="Điều 14 • Nghị định 248/2026/NĐ-CP"
+      title="Chính sách về đổi trả hàng và hoàn tiền"
+      description="Quy định công khai về điều kiện, thời hạn yêu cầu, quy trình tiếp nhận xử lý, phương thức đổi trả/hoàn tiền và chi phí hoàn trả đối với hàng hóa số tại PhoStore."
+      lastUpdated="08/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
-        {/* Section 1 */}
-        <section id="nguyen-tac-san-pham-so" className="space-y-3">
+        <p>
+          Chính sách về đổi trả hàng và hoàn tiền này được xây dựng và công bố theo{' '}
+          <strong>Điều 14 Nghị định số 248/2026/NĐ-CP ngày 30/6/2026</strong> áp dụng cho các sản
+          phẩm số kinh doanh trên nền tảng PhoStore. Đối với việc chấm dứt dịch vụ đang sử dụng, vui
+          lòng xem riêng tại{' '}
+          <Link
+            href="/policies/service-termination"
+            className="text-brand-700 font-semibold hover:underline"
+          >
+            Chính sách chấm dứt dịch vụ và hoàn tiền (Điều 16)
+          </Link>
+          .
+        </p>
+
+        {/* 1. Điều kiện về hàng hóa được đổi trả và hoàn tiền */}
+        <section id="dieu-kien-doi-tra-hoan-tien" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            1. Nguyên tắc đổi trả đối với sản phẩm số
+            1. Điều kiện về hàng hóa được đổi trả và hoàn tiền
           </h2>
-          <p>
-            Do đặc thù kỹ thuật của <strong>sản phẩm số, bản quyền điện tử và tài nguyên lập trình</strong>,
-            sau khi khách hàng đã tiếp nhận thông tin bản quyền hoặc tải thành công gói tệp tin về thiết bị cá nhân,
-            sản phẩm có tính chất không thể thu hồi hoặc hoàn nguyên trạng thái chưa sử dụng như các mặt hàng vật lý thông thường.
-          </p>
-          <p>
-            Vì vậy, chính sách đổi trả và hoàn tiền tại PhoStore được xây dựng nhằm đảm bảo sự công bằng, minh bạch giữa lợi ích
-            của người tiêu dùng và tính chất đặc thù của hàng hóa số theo quy định của pháp luật thương mại điện tử.
-          </p>
+          <div className="space-y-2">
+            <h3 className="font-semibold text-slate-900">
+              1.1. Các trường hợp được chấp nhận đổi mới hoặc hoàn tiền 100%:
+            </h3>
+            <ul className="list-disc pl-5 space-y-2 text-slate-600">
+              <li>
+                <strong>Không bàn giao được hàng sau khi thanh toán:</strong> Người mua đã thanh
+                toán thành công nhưng kho nguồn hết hàng hoặc lỗi kỹ thuật khiến PhoStore không thể
+                bàn giao sản phẩm trong vòng <strong>24 giờ</strong>.
+              </li>
+              <li>
+                <strong>Hàng hóa số sai khác so với mô tả:</strong> Tệp tin, mã bản quyền hoặc thông
+                tin bàn giao không đúng phiên bản, định dạng, tính năng hoặc thông số kỹ thuật công
+                bố trên trang chi tiết sản phẩm.
+              </li>
+              <li>
+                <strong>Lỗi kỹ thuật từ thời điểm bàn giao:</strong> Tệp tin <code>.ZIP</code> bị
+                hỏng không thể giải nén, mã kích hoạt không hợp lệ hoặc đã qua sử dụng trước thời
+                điểm giao hàng và PhoStore không thể khắc phục hoặc cấp mã thay thế hợp lệ trong
+                vòng 24 giờ kể từ khi tiếp nhận phản ánh.
+              </li>
+              <li>
+                <strong>Hủy đơn trước khi thanh toán:</strong> Đơn hàng đang ở trạng thái{' '}
+                <em>&ldquo;Chờ thanh toán&rdquo;</em> có thể hủy trực tiếp bất kỳ lúc nào mà không
+                phát sinh nghĩa vụ thanh toán.
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <h3 className="font-semibold text-slate-900">
+              1.2. Các trường hợp không áp dụng đổi trả, hoàn tiền:
+            </h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+              <li>
+                Sản phẩm số đã được bàn giao đúng mô tả, hoạt động bình thường nhưng người mua thay
+                đổi nhu cầu cá nhân hoặc đặt nhầm phiên bản sau khi đã tiếp nhận mã bản quyền/tải
+                tệp tin thành công (do đặc thù hàng hóa số không thể hoàn nguyên trạng thái chưa sử
+                dụng).
+              </li>
+              <li>
+                Lỗi phát sinh do người mua vi phạm điều khoản sử dụng của nhà phát triển gốc (chia
+                sẻ tài khoản trái phép, tự ý đổi thông tin bảo mật sai hướng dẫn, lạm dụng hệ thống).
+              </li>
+              <li>Yêu cầu gửi sau khi đã hết thời hạn yêu cầu đổi trả/bảo hành của gói sản phẩm.</li>
+            </ul>
+          </div>
         </section>
 
-        {/* Section 2: Cancellation & Service Termination */}
-        <section id="huy-don-cham-dut-dich-vu" className="space-y-3">
+        {/* 2. Thời hạn yêu cầu */}
+        <section id="thoi-han-yeu-cau" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            2. Điều kiện hủy đơn hàng &amp; Chấm dứt dịch vụ
+            2. Thời hạn yêu cầu đổi trả hàng và hoàn tiền
           </h2>
           <ul className="list-disc pl-5 space-y-2 text-slate-600">
             <li>
-              <strong>Hủy đơn khi chưa thanh toán:</strong> Khách hàng có quyền hủy trực tiếp các
-              đơn hàng đang ở trạng thái <em>&ldquo;Chờ thanh toán&rdquo;</em> trên Website hoặc
-              Telegram Bot trước khi giao dịch chuyển khoản được xác nhận. Sau khi hủy, mã QR cũ hết
-              hiệu lực ngay lập tức.
+              <strong>Đối với lỗi sai mô tả, tệp hỏng hoặc mã kích hoạt lỗi khi nhận hàng:</strong>{' '}
+              Người mua gửi yêu cầu trong vòng <strong>07 ngày</strong> kể từ thời điểm đơn hàng
+              được bàn giao thành công (hoặc theo thời hạn bảo hành ghi cụ thể trên từng sản phẩm
+              nếu dài hơn 07 ngày, ví dụ 30 ngày theo chu kỳ gói).
             </li>
             <li>
-              <strong>Đơn hàng đã thanh toán / đang bàn giao:</strong> Không thể tự hủy ngang trên
-              giao diện nếu hệ thống đã khấu trừ tiền và đang thực hiện cấp phát từ nhà cung cấp;
-              nếu phát sinh lỗi không bàn giao được hoặc sai mô tả, quyền lợi của khách hàng được xử
-              lý theo cơ chế hoàn tiền tại Mục 3.
-            </li>
-            <li>
-              <strong>Chấm dứt dịch vụ:</strong> Dịch vụ kết thúc tự nhiên khi hết thời hạn gói đã
-              mua. PhoStore có quyền chấm dứt quyền truy cập/bảo hành trước hạn nếu phát hiện hành
-              vi gian lận thanh toán, chia sẻ trái phép tài nguyên vi phạm điều khoản hoặc sử dụng
-              vào mục đích trái pháp luật.
+              <strong>Đối với đơn hàng đã thanh toán nhưng không bàn giao được:</strong> Người mua
+              có quyền yêu cầu hủy đơn và hoàn tiền ngay khi quá <strong>24 giờ</strong> kể từ thời
+              điểm xác nhận thanh toán.
             </li>
           </ul>
         </section>
 
-        {/* Section 3 */}
-        <section id="dieu-kien-hoan-tien" className="space-y-3">
+        {/* 3. Quy trình tiếp nhận và xử lý */}
+        <section id="quy-trinh-tiep-nhan-xu-ly" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Các trường hợp được chấp nhận hoàn tiền hoặc đổi mới
-          </h2>
-          <p>Khách hàng được quyền yêu cầu đổi mới sản phẩm tương đương hoặc hoàn lại 100% số tiền đã thanh toán trong các trường hợp sau:</p>
-          <ul className="list-disc pl-5 space-y-2 text-slate-600">
-            <li>
-              <strong>Hết hàng sau khi đã thanh toán thành công:</strong> Khách hàng đã thanh toán qua VietQR nhưng hệ thống kho nhà cung cấp bị gián đoạn và không thể tiếp tục cấp phát gói sản phẩm trong vòng 24 giờ.
-            </li>
-            <li>
-              <strong>Sản phẩm sai khác hoàn toàn so với mô tả:</strong> Gói sản phẩm số bàn giao không đúng với thông số, phiên bản hoặc tính năng công bố trên trang chi tiết sản phẩm tại website PhoStore.
-            </li>
-            <li>
-              <strong>Lỗi xác thực ngay từ thời điểm bàn giao:</strong> Tài khoản hoặc mã kích hoạt bị lỗi (ví dụ: không đăng nhập được, mã kích hoạt không hợp lệ) ngay trong thời gian kiểm tra ban đầu và bộ phận hỗ trợ PhoStore không thể khắc phục hoặc cung cấp mã thay thế trong vòng 24 giờ kể từ khi tiếp nhận phản ánh.
-            </li>
-          </ul>
-        </section>
-
-        {/* Section 4 */}
-        <section id="truong-hop-tu-choi" className="space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            4. Các trường hợp không áp dụng hoàn tiền
-          </h2>
-          <p>PhoStore bảo lưu quyền từ chối yêu cầu đổi trả hoặc hoàn tiền trong các trường hợp sau:</p>
-          <ul className="list-disc pl-5 space-y-2 text-slate-600">
-            <li>
-              <strong>Thay đổi nhu cầu cá nhân:</strong> Khách hàng tự ý thay đổi ý định, mua nhầm phiên bản do không đọc kỹ mô tả sản phẩm sau khi đơn hàng đã được cấp phát thông tin bản quyền thành công.
-            </li>
-            <li>
-              <strong>Vi phạm quy định của nhà cung cấp gốc:</strong> Khách hàng sử dụng tài khoản/bản quyền vi phạm điều khoản của bên thứ ba (ví dụ: dùng chung nhiều IP trái phép, lạm dụng quota dẫn đến bị khóa, vi phạm chính sách của OpenAI/Microsoft/nhà phát triển).
-            </li>
-            <li>
-              <strong>Quá thời hạn bảo hành:</strong> Yêu cầu được gửi sau khi đã hết thời hạn bảo hành niêm yết của từng gói sản phẩm.
-            </li>
-          </ul>
-        </section>
-
-        {/* Section 5 */}
-        <section id="quy-trinh-hoan-tien" className="space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            5. Quy trình & Phương thức hoàn trả tiền
+            3. Quy trình tiếp nhận và xử lý yêu cầu đổi trả, hoàn tiền
           </h2>
           <ol className="list-decimal pl-5 space-y-2 text-slate-600">
             <li>
-              <strong>Bước 1 - Gửi yêu cầu:</strong> Khách hàng gửi yêu cầu trực tiếp từ đơn hàng
-              tại mục <em>Đơn hàng &amp; Bản quyền</em> (hoặc Telegram Bot), hoặc liên hệ các kênh
-              chính thức bên dưới (Email, Hotline, Telegram{' '}
+              <strong>Bước 1 – Gửi yêu cầu:</strong> Người mua gửi yêu cầu trực tiếp trên đơn hàng
+              tại mục{' '}
+              <Link href="/account/orders" className="text-brand-700 font-semibold hover:underline">
+                Đơn hàng &amp; Bản quyền
+              </Link>{' '}
+              hoặc qua Email, Số điện thoại, Telegram{' '}
               <a
                 href="https://t.me/phohoccode"
                 target="_blank"
@@ -127,56 +136,65 @@ export default function RefundPolicyPage() {
                 className="text-brand-700 font-semibold hover:underline"
               >
                 @phohoccode
-              </a>
-              ) kèm mã đơn hàng (#SS...) và mô tả lỗi.
+              </a>{' '}
+              kèm Mã đơn hàng (<code>#SS...</code>) và hình ảnh/mô tả lỗi.
             </li>
             <li>
-              <strong>Bước 2 - Đối soát kỹ thuật:</strong> Kỹ thuật viên kiểm tra nhật ký đơn hàng
-              và tính hợp lệ của lỗi trên hệ thống trong vòng tối đa 24 giờ làm việc. Lưu ý: yêu cầu
-              hoàn tiền đã gửi không đồng nghĩa xác nhận hoàn tiền tự động trước khi đối soát xong.
+              <strong>Bước 2 – Xác nhận tiếp nhận &amp; đối soát kỹ thuật:</strong> PhoStore xác
+              nhận tiếp nhận và kiểm tra nhật ký đơn hàng, trạng thái thanh toán payOS, nhật ký cấp
+              phát trong vòng tối đa <strong>24 giờ làm việc</strong>.
             </li>
             <li>
-              <strong>Bước 3 - Xác nhận phương thức hoàn trả theo kênh thanh toán:</strong>
-              <ul className="list-disc pl-5 pt-1 space-y-1 text-slate-600">
-                <li>
-                  <strong>Đơn thanh toán qua VietQR:</strong> Hoàn trả 100% giá trị hợp lệ qua
-                  chuyển khoản ngân hàng về tài khoản chính chủ người thanh toán.
-                </li>
-                <li>
-                  <strong>Đơn thanh toán bằng Số dư ví nội bộ:</strong> Hoàn trả 100% lại vào Số dư
-                  ví trên tài khoản PhoStore để tiếp tục sử dụng ngay, hoặc chuyển khoản ngân hàng
-                  chính chủ nếu khách hàng có yêu cầu rút khoản hoàn hợp lệ.
-                </li>
-              </ul>
+              <strong>Bước 3 – Thông báo kết quả &amp; thống nhất phương án:</strong> Thông báo rõ
+              tính hợp lệ của yêu cầu; trường hợp đủ điều kiện, tiến hành đổi mới sản phẩm tương
+              đương hoặc lập lệnh hoàn tiền theo lựa chọn của người mua.
             </li>
             <li>
-              <strong>Bước 4 - Thực hiện hoàn trả &amp; đối soát:</strong> PhoStore hoàn tất giao
-              dịch và gửi ảnh chụp biên lai / thông báo cập nhật số dư thành công cho khách hàng.
+              <strong>Bước 4 – Hoàn tất xử lý &amp; cung cấp chứng từ:</strong> Bàn giao sản phẩm
+              đổi mới trong vòng 24 giờ hoặc hoàn tiền trong vòng <strong>24 đến 48 giờ làm việc</strong>{' '}
+              và gửi ảnh chụp biên lai chuyển khoản / xác nhận cập nhật số dư cho người mua.
             </li>
           </ol>
-          <LegalEntityCard />
         </section>
 
-        {/* Section 6 */}
-        <section id="thoi-gian-xu-ly" className="space-y-3">
+        {/* 4. Phương thức đổi trả và hoàn tiền */}
+        <section id="phuong-thuc-doi-tra-hoan-tien" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            6. Thời gian tiếp nhận và xử lý đối soát
+            4. Phương thức đổi trả hàng và hoàn tiền
           </h2>
-          <p>
-            Mọi yêu cầu hoàn tiền hợp lệ sẽ được tiếp nhận và xử lý chuyển khoản hoàn tất trong vòng{' '}
-            <strong>24 đến 48 giờ làm việc</strong> kể từ thời điểm khách hàng cung cấp đầy đủ thông tin tài khoản ngân hàng nhận tiền.
-          </p>
-          <p>
-            Chi tiết về quyền lợi hỗ trợ kỹ thuật trong suốt quá trình sử dụng, Quý khách vui lòng xem thêm tại{' '}
-            <Link href="/policies/warranty" className="text-brand-700 font-semibold hover:underline">
-              Chính sách bảo hành
-            </Link>{' '}
-            và{' '}
-            <Link href="/support/complaints" className="text-brand-700 font-semibold hover:underline">
-              Quy trình giải quyết khiếu nại
-            </Link>
-            .
-          </p>
+          <ul className="list-disc pl-5 space-y-2 text-slate-600">
+            <li>
+              <strong>Phương thức đổi hàng:</strong> Cấp mới trực tuyến tệp tin (<code>.ZIP</code>)
+              hoặc mã bản quyền/tài khoản thay thế hợp lệ ngay trên trang chi tiết đơn hàng của
+              người mua (không yêu cầu gửi hoàn hàng vật lý).
+            </li>
+            <li>
+              <strong>Phương thức hoàn tiền cho đơn thanh toán qua VietQR:</strong> Hoàn trả 100%
+              giá trị hợp lệ qua <strong>chuyển khoản ngân hàng trực tiếp</strong> về tài khoản ngân
+              hàng chính chủ do người mua chỉ định.
+            </li>
+            <li>
+              <strong>Phương thức hoàn tiền cho đơn thanh toán bằng Số dư ví nội bộ:</strong> Hoàn
+              trả 100% vào <strong>Số dư ví trên tài khoản PhoStore</strong> hoặc chuyển khoản ngân
+              hàng chính chủ theo yêu cầu của người mua.
+            </li>
+          </ul>
+        </section>
+
+        {/* 5. Chi phí hoàn trả của các bên */}
+        <section id="chi-phi-hoan-tra" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            5. Chi phí hoàn trả của các bên
+          </h2>
+          <div className="rounded-none border-l-2 border-emerald-500 bg-emerald-50/60 p-4 space-y-1.5">
+            <span className="font-bold text-emerald-950 block">Người mua không phải chịu bất kỳ chi phí hoàn trả nào (0 ₫):</span>
+            <p className="text-xs text-emerald-900 leading-relaxed">
+              Do sản phẩm là hàng hóa số được xử lý trực tuyến, mọi chi phí kỹ thuật cấp đổi hoặc
+              phí chuyển khoản ngân hàng khi thực hiện hoàn tiền đều do <strong>PhoStore chịu 100%</strong>.
+              Người mua nhận đủ 100% giá trị hợp lệ của đơn hàng mà không bị khấu trừ phí xử lý.
+            </p>
+          </div>
+          <LegalEntityCard />
         </section>
       </div>
     </PolicyLayout>

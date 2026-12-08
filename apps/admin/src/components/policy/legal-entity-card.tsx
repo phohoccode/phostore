@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, MapPin, Building2, Send, Clock } from 'lucide-react';
+import { Mail, Phone, MapPin, Building2, Send, Clock, UserCheck, FileBadge2, Globe } from 'lucide-react';
 import { getSiteLegalConfig } from '@/config/site-legal';
 
 export interface LegalEntityCardProps {
@@ -9,11 +9,11 @@ export interface LegalEntityCardProps {
 
 /**
  * Displays verified website owner/operator identity and official contact channels
- * from runtime legal configuration without fabricating placeholder records.
+ * in compliance with Điều 4 Nghị định 248/2026/NĐ-CP without fabricating placeholder records.
  */
 export function LegalEntityCard({
-  title = 'Thông tin đơn vị chủ quản & kênh tiếp nhận chính thức',
-  description = 'Chủ thể vận hành website thương mại điện tử PhoStore và đầu mối tiếp nhận phản ánh, khiếu nại, yêu cầu về dữ liệu cá nhân:',
+  title = 'Thông tin về chủ quản nền tảng thương mại điện tử',
+  description = 'Chủ thể vận hành nền tảng thương mại điện tử kinh doanh trực tiếp PhoStore và đầu mối tiếp nhận phản ánh, yêu cầu, khiếu nại, bảo vệ dữ liệu cá nhân:',
 }: LegalEntityCardProps) {
   const legal = getSiteLegalConfig();
   const { businessInfo } = legal;
@@ -29,7 +29,7 @@ export function LegalEntityCard({
         <div className="flex items-start gap-2">
           <Building2 className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
           <div>
-            <dt className="text-[11px] text-slate-500">Chủ sở hữu / Đơn vị chủ quản</dt>
+            <dt className="text-[11px] text-slate-500">Chủ quản nền tảng (Hộ kinh doanh / Tổ chức / Cá nhân)</dt>
             <dd className="font-semibold text-slate-900">
               {businessInfo.ownerName ?? 'Đang cập nhật theo hồ sơ đăng ký (NEXT_PUBLIC_SITE_OWNER_NAME)'}
             </dd>
@@ -37,19 +37,51 @@ export function LegalEntityCard({
         </div>
 
         <div className="flex items-start gap-2">
+          <Globe className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
+          <div>
+            <dt className="text-[11px] text-slate-500">Tên nền tảng &amp; Tên miền</dt>
+            <dd className="font-semibold text-slate-900">
+              {legal.brandName} ({legal.platformDomain})
+            </dd>
+          </div>
+        </div>
+
+        {businessInfo.representativeName && (
+          <div className="flex items-start gap-2">
+            <UserCheck className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
+            <div>
+              <dt className="text-[11px] text-slate-500">Người đại diện / Chủ hộ kinh doanh</dt>
+              <dd className="font-semibold text-slate-900">{businessInfo.representativeName}</dd>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-start gap-2">
           <span className="text-[11px] font-mono font-bold text-slate-400 mt-0.5 shrink-0">MST</span>
           <div>
-            <dt className="text-[11px] text-slate-500">Mã số thuế / Số ĐKKD</dt>
+            <dt className="text-[11px] text-slate-500">Mã số thuế hộ kinh doanh / cá nhân</dt>
             <dd className="font-semibold text-slate-900">
               {businessInfo.taxId ?? 'Đang cập nhật theo hồ sơ thuế (NEXT_PUBLIC_SITE_TAX_ID)'}
             </dd>
           </div>
         </div>
 
+        {businessInfo.businessRegistration && (
+          <div className="flex items-start gap-2 sm:col-span-2">
+            <FileBadge2 className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
+            <div>
+              <dt className="text-[11px] text-slate-500">
+                Giấy chứng nhận đăng ký hộ kinh doanh / doanh nghiệp
+              </dt>
+              <dd className="font-medium text-slate-800">{businessInfo.businessRegistration}</dd>
+            </div>
+          </div>
+        )}
+
         <div className="flex items-start gap-2 sm:col-span-2">
           <MapPin className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
           <div>
-            <dt className="text-[11px] text-slate-500">Địa chỉ liên hệ / Tiếp nhận hồ sơ</dt>
+            <dt className="text-[11px] text-slate-500">Địa chỉ trụ sở kinh doanh / Địa chỉ cư trú</dt>
             <dd className="font-medium text-slate-800">
               {businessInfo.contactAddress ??
                 'Đang cập nhật địa chỉ liên hệ chính thức (NEXT_PUBLIC_SITE_CONTACT_ADDRESS)'}
@@ -79,7 +111,7 @@ export function LegalEntityCard({
         <div className="flex items-start gap-2">
           <Phone className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
           <div>
-            <dt className="text-[11px] text-slate-500">Hotline / Số điện thoại hỗ trợ</dt>
+            <dt className="text-[11px] text-slate-500">Số điện thoại liên hệ chính thức</dt>
             <dd className="font-semibold text-slate-900">
               {businessInfo.contactPhone ? (
                 <a
@@ -98,7 +130,7 @@ export function LegalEntityCard({
         <div className="flex items-start gap-2">
           <Send className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
           <div>
-            <dt className="text-[11px] text-slate-500">Hỗ trợ trực tuyến nhanh</dt>
+            <dt className="text-[11px] text-slate-500">Kênh hỗ trợ trực tuyến</dt>
             <dd className="font-semibold text-slate-900">
               <a
                 href={legal.telegramSupportUrl}
@@ -115,7 +147,7 @@ export function LegalEntityCard({
         <div className="flex items-start gap-2">
           <Clock className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
           <div>
-            <dt className="text-[11px] text-slate-500">Thời gian vận hành & hỗ trợ</dt>
+            <dt className="text-[11px] text-slate-500">Thời gian vận hành &amp; hỗ trợ</dt>
             <dd className="font-medium text-slate-700">{businessInfo.operatingHours}</dd>
           </div>
         </div>

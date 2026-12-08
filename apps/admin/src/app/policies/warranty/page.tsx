@@ -24,7 +24,7 @@ export default function WarrantyPolicyPage() {
       badge="Cam kết chất lượng"
       title="Chính sách bảo hành & hỗ trợ kỹ thuật"
       description="Quy định về thời hạn, điều kiện áp dụng, chấm dứt bảo hành và quy trình hỗ trợ kỹ thuật cho các gói sản phẩm số tại PhoStore."
-      lastUpdated="01/12/2026"
+      lastUpdated="08/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">

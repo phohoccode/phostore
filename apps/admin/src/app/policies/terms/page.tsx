@@ -2,253 +2,228 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PolicyLayout } from '@/components/policy/policy-layout';
+import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
-  title: 'Điều khoản sử dụng dịch vụ | PhoStore',
+  title: 'Quyền và nghĩa vụ của các bên | PhoStore',
   description:
-    'Quy định chung về điều kiện giao kết hợp đồng, quyền lợi và nghĩa vụ của người mua khi sử dụng website thương mại điện tử PhoStore.',
+    'Quy định về quyền và nghĩa vụ của Chủ quản nền tảng thương mại điện tử kinh doanh trực tiếp PhoStore và Người mua theo Điều 6 Nghị định số 248/2026/NĐ-CP.',
 };
 
 const TOC = [
-  { id: 'gioi-thieu', title: '1. Giới thiệu & Phạm vi áp dụng' },
-  { id: 'tai-khoan', title: '2. Tài khoản & Bảo mật' },
-  { id: 'dieu-kien-han-che', title: '3. Điều kiện & Hạn chế cung cấp hàng hóa, dịch vụ' },
-  { id: 'hang-hoa-so', title: '4. Bản quyền & Giới hạn sử dụng sản phẩm số' },
-  { id: 'giao-ket-hop-dong', title: '5. Trình tự đặt hàng & Xác nhận giao dịch' },
-  { id: 'trach-nhiem-cac-ben', title: '6. Quyền và nghĩa vụ của các bên' },
-  { id: 'mien-tru-trach-nhiem', title: '7. Giới hạn trách nhiệm pháp lý' },
-  { id: 'dieu-chinh-dieu-khoan', title: '8. Sửa đổi & Hiệu lực thi hành' },
+  { id: 'pham-vi-ap-dung', title: '1. Phạm vi áp dụng & Mô hình nền tảng' },
+  { id: 'quyen-nghia-vu-chu-quan', title: '2. Quyền và nghĩa vụ của Chủ quản nền tảng (PhoStore)' },
+  { id: 'quyen-nghia-vu-nguoi-mua', title: '3. Quyền và nghĩa vụ của Người mua' },
+  { id: 'giao-ket-hop-dong', title: '4. Trình tự đặt hàng và xác nhận giao dịch điện tử' },
+  { id: 'so-huu-tri-tue', title: '5. Quyền sở hữu trí tuệ & Phạm vi sử dụng sản phẩm số' },
+  { id: 'hieu-luc-dieu-chinh', title: '6. Hiệu lực và điều chỉnh quy định' },
 ];
 
 export default function TermsPage() {
   return (
     <PolicyLayout
-      badge="Quy chế giao dịch điện tử"
-      title="Điều khoản sử dụng dịch vụ"
-      description="Quy chế hoạt động, điều kiện và hạn chế cung cấp hàng hóa/dịch vụ, và điều khoản giao kết hợp đồng mua bán sản phẩm số tại PhoStore."
-      lastUpdated="01/12/2026"
+      badge="Điều 6 • Nghị định 248/2026/NĐ-CP"
+      title="Quyền và nghĩa vụ của các bên"
+      description="Quy định minh bạch về quyền và nghĩa vụ của Chủ quản nền tảng thương mại điện tử kinh doanh trực tiếp PhoStore và Người mua khi giao dịch trên hệ thống."
+      lastUpdated="08/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
-        {/* Section 1 */}
-        <section id="gioi-thieu" className="space-y-3">
+        {/* 1. Phạm vi áp dụng */}
+        <section id="pham-vi-ap-dung" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            1. Giới thiệu & Phạm vi áp dụng
+            1. Phạm vi áp dụng &amp; Mô hình nền tảng
           </h2>
           <p>
-            Chào mừng Quý khách đến với website thương mại điện tử <strong>PhoStore</strong> (gọi tắt
-            là &ldquo;PhoStore&rdquo;). Website chuyên phân phối các sản phẩm và dịch vụ công nghệ
-            số, bao gồm tài nguyên lập trình, công cụ phát triển phần mềm và tài khoản dịch vụ bản
-            quyền dành riêng cho cộng đồng lập trình viên và người dùng công nghệ.
+            Website <strong>PhoStore</strong> là <strong>nền tảng thương mại điện tử kinh doanh trực tiếp có chức năng đặt hàng trực tuyến</strong>{' '}
+            do chủ quản nền tảng trực tiếp vận hành để cung cấp sản phẩm số, công cụ lập trình và
+            dịch vụ bản quyền chính hãng đến người mua (không phải sàn giao dịch trung gian cho bên
+            thứ ba mở gian hàng).
           </p>
           <p>
-            Bằng việc truy cập, đăng ký tài khoản hoặc tiến hành đặt mua hàng trên PhoStore, Quý khách
-            xác nhận đã đọc, hiểu rõ và đồng ý tuân thủ toàn bộ các điều khoản và điều kiện được nêu
-            trong văn bản này, cùng các chính sách liên quan được công bố công khai trên website.
+            Văn bản này quy định cụ thể quyền và nghĩa vụ giữa Chủ quản nền tảng và Người mua theo{' '}
+            <strong>Điều 6 Nghị định số 248/2026/NĐ-CP ngày 30/6/2026</strong> quy định chi tiết một
+            số điều của Luật Thương mại điện tử số 122/2025/QH15.
           </p>
         </section>
 
-        {/* Section 2 */}
-        <section id="tai-khoan" className="space-y-3">
+        {/* 2. Quyền và nghĩa vụ của Chủ quản nền tảng */}
+        <section id="quyen-nghia-vu-chu-quan" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            2. Tài khoản & Bảo mật
+            2. Quyền và nghĩa vụ của Chủ quản nền tảng (PhoStore)
           </h2>
-          <ul className="list-disc pl-5 space-y-2">
-            <li>
-              <strong>Đăng nhập tài khoản:</strong> Khách hàng có thể sử dụng website bằng cách đăng nhập
-              bằng tài khoản Google, Email/Mật khẩu hoặc liên kết tài khoản qua Telegram Bot
-              chính thức.
-            </li>
-            <li>
-              <strong>Bảo mật thông tin đăng nhập:</strong> Khách hàng có trách nhiệm tự bảo mật tài
-              khoản, email và mật khẩu của mình. Quý khách phải thông báo ngay cho PhoStore khi phát
-              hiện có dấu hiệu truy cập trái phép.
-            </li>
-            <li>
-              <strong>Tính xác thực của thông tin:</strong> Khách hàng cam kết cung cấp thông tin liên
-              hệ (email, tài khoản nhận hàng) chính xác để đảm bảo nhận được thông tin bàn giao đơn
-              hàng và các thông báo hỗ trợ kỹ thuật kịp thời.
-            </li>
-          </ul>
+
+          <div className="space-y-2">
+            <h3 className="font-semibold text-slate-900">2.1. Quyền của Chủ quản nền tảng:</h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+              <li>
+                Xây dựng, ban hành và cập nhật công khai các điều kiện giao dịch, chính sách giá,
+                thanh toán, bàn giao, đổi trả, cung cấp và chấm dứt dịch vụ phù hợp quy định pháp
+                luật Việt Nam.
+              </li>
+              <li>
+                Yêu cầu người mua cung cấp thông tin chính xác, hợp lệ để xác thực tài khoản, đối
+                soát thanh toán và bàn giao sản phẩm/dịch vụ đúng đối tượng.
+              </li>
+              <li>
+                Từ chối cung cấp dịch vụ, tạm khóa hoặc chấm dứt quyền truy cập tài khoản/đơn hàng
+                khi phát hiện hành vi gian lận thanh toán, giả mạo thông tin, tấn công kỹ thuật hoặc
+                sử dụng sản phẩm số vào mục đích vi phạm pháp luật.
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <h3 className="font-semibold text-slate-900">2.2. Nghĩa vụ của Chủ quản nền tảng:</h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+              <li>
+                Công bố đầy đủ, chính xác, rõ ràng bằng tiếng Việt các thông tin, chính sách theo
+                Chương II Nghị định số 248/2026/NĐ-CP tại vị trí dễ nhận biết trên màn hình chính
+                của nền tảng.
+              </li>
+              <li>
+                Cung cấp thông tin trung thực, chính xác về đặc tính kỹ thuật, giá bán, thời hạn sử
+                dụng, điều kiện bảo hành của từng sản phẩm số và dịch vụ niêm yết.
+              </li>
+              <li>
+                Thực hiện đúng nghĩa vụ bàn giao sản phẩm/dịch vụ, bảo hành, đổi trả và hoàn tiền
+                đối với các đơn hàng đã thanh toán thành công theo chính sách công bố.
+              </li>
+              <li>
+                Vận hành nền tảng an toàn kỹ thuật, bảo vệ dữ liệu cá nhân của người mua theo{' '}
+                <Link href="/policies/privacy" className="text-brand-700 font-semibold hover:underline">
+                  Chính sách bảo mật
+                </Link>
+                ; tiếp nhận và giải quyết kịp thời mọi phản ánh, yêu cầu, khiếu nại theo{' '}
+                <Link href="/support/complaints" className="text-brand-700 font-semibold hover:underline">
+                  Điều 7
+                </Link>
+                .
+              </li>
+              <li>
+                Tuyệt đối không kinh doanh hàng hóa, dịch vụ thuộc danh mục cấm, hàng giả, phần mềm
+                bẻ khóa (crack) hoặc xâm phạm quyền sở hữu trí tuệ; thực hiện đầy đủ nghĩa vụ thuế,
+                tài chính và phối hợp với cơ quan quản lý nhà nước có thẩm quyền khi có yêu cầu.
+              </li>
+            </ul>
+          </div>
         </section>
 
-        {/* Section 3: Conditions & Restrictions */}
-        <section id="dieu-kien-han-che" className="space-y-3">
+        {/* 3. Quyền và nghĩa vụ của Người mua */}
+        <section id="quyen-nghia-vu-nguoi-mua" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Điều kiện &amp; Hạn chế cung cấp hàng hóa, dịch vụ
+            3. Quyền và nghĩa vụ của Người mua
           </h2>
-          <p>
-            Để đảm bảo an toàn giao dịch và tuân thủ quy định pháp luật Việt Nam, việc cung cấp sản
-            phẩm số và dịch vụ trên PhoStore tuân theo các điều kiện và hạn chế sau:
-          </p>
-          <ul className="list-disc pl-5 space-y-2 text-slate-600">
-            <li>
-              <strong>Điều kiện đối với người mua:</strong> Khách hàng có đầy đủ năng lực hành vi dân
-              sự theo quy định pháp luật, sử dụng tài khoản đăng nhập hợp lệ (hoặc Telegram Bot đã
-              xác thực) và cung cấp chính xác thông tin đầu vào bắt buộc (ví dụ: Email hoặc Username
-              đối với các gói <em>Nâng cấp chính chủ</em>). Hệ thống không bao giờ yêu cầu mật khẩu
-              email hay mã OTP cá nhân của khách hàng.
-            </li>
-            <li>
-              <strong>Giới hạn số lượng &amp; phạm vi áp dụng:</strong> Mỗi đơn hàng bị giới hạn số
-              lượng tối đa theo tồn kho thực tế và chính sách từng gói (một số gói nâng cấp áp dụng
-              cố định 01 sản phẩm/đơn). Phạm vi khu vực/thiết bị/tài khoản áp dụng được ghi rõ tại
-              trang chi tiết từng sản phẩm.
-            </li>
-            <li>
-              <strong>Điều kiện từ chối hoặc tạm dừng cung ứng:</strong> PhoStore có quyền từ chối
-              tạo đơn hoặc tạm dừng cung ứng khi: (i) kho nguồn hết hàng hoặc không thể xác minh
-              tồn kho; (ii) giá đầu vào từ nhà cung cấp biến động bất thường vượt ngưỡng an toàn
-              trước khi đơn được xác nhận thanh toán; (iii) mã thanh toán VietQR hết hiệu lực (15
-              phút); hoặc (iv) phát hiện dấu hiệu gian lận, lạm dụng hệ thống.
-            </li>
-            <li>
-              <strong>Cam kết không cung cấp hàng hóa/dịch vụ cấm:</strong> PhoStore cam kết{' '}
-              <strong>không kinh doanh</strong> phần mềm bẻ khóa (crack), mã độc, công cụ xâm nhập
-              trái phép, tài khoản chiếm đoạt dữ liệu cá nhân hoặc bất kỳ hàng hóa/dịch vụ số nào
-              thuộc danh mục cấm theo pháp luật Việt Nam.
-            </li>
-          </ul>
+
+          <div className="space-y-2">
+            <h3 className="font-semibold text-slate-900">3.1. Quyền của Người mua:</h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+              <li>
+                Được bảo đảm đầy đủ quyền lợi người tiêu dùng theo quy định pháp luật; được tiếp cận
+                thông tin minh bạch về chủ quản nền tảng, giá cả, điều kiện cung cấp, bảo hành và
+                hoàn tiền trước khi đặt hàng.
+              </li>
+              <li>
+                Được tự do lựa chọn sản phẩm/dịch vụ, phương thức thanh toán phù hợp và kiểm tra lại
+                toàn bộ thông tin đơn hàng trước khi xác nhận thanh toán.
+              </li>
+              <li>
+                Được nhận đúng, đủ sản phẩm số/dịch vụ đã thanh toán; được bảo vệ dữ liệu cá nhân;
+                được quyền gửi phản ánh, yêu cầu hỗ trợ, khiếu nại, đổi trả, chấm dứt dịch vụ và
+                hoàn tiền theo các chính sách đã công bố.
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <h3 className="font-semibold text-slate-900">3.2. Nghĩa vụ của Người mua:</h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+              <li>
+                Cung cấp thông tin liên hệ và thông tin đầu vào phục vụ đơn hàng chính xác; tự bảo
+                mật thông tin đăng nhập tài khoản của mình và thông báo ngay cho PhoStore khi phát
+                hiện dấu hiệu truy cập trái phép.
+              </li>
+              <li>
+                Đọc kỹ mô tả sản phẩm, điều kiện áp dụng và thanh toán đầy đủ, chính xác giá trị đơn
+                hàng theo đúng cú pháp/hướng dẫn thanh toán của hệ thống.
+              </li>
+              <li>
+                Kiểm tra, lưu trữ an toàn tệp tin/thông tin bản quyền sau khi nhận bàn giao; tuân
+                thủ điều kiện giao dịch của PhoStore và thỏa thuận sử dụng của nhà cung cấp phần mềm
+                gốc.
+              </li>
+              <li>
+                Không sao chép, chia sẻ trái phép, kinh doanh lại không được phép hoặc sử dụng sản
+                phẩm số, dịch vụ vào hành vi vi phạm pháp luật nước Cộng hòa Xã hội Chủ nghĩa Việt
+                Nam.
+              </li>
+            </ul>
+          </div>
         </section>
 
-        {/* Section 4 */}
-        <section id="hang-hoa-so" className="space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            4. Bản quyền & Giới hạn sử dụng sản phẩm số
-          </h2>
-          <p>
-            Các sản phẩm được cung cấp trên PhoStore là sản phẩm vô hình (digital goods). Khách hàng
-            được cấp quyền truy cập, kích hoạt hoặc tải về để sử dụng theo đúng phạm vi và quy cách
-            mô tả của từng gói sản phẩm:
-          </p>
-          <ul className="list-disc pl-5 space-y-2">
-            <li>
-              Khách hàng cam kết không sao chép, chia sẻ công khai, bán lại trái phép hoặc phân phối
-              lại các gói tài nguyên, thông tin bản quyền và tệp tin bàn giao nhận được từ PhoStore.
-            </li>
-            <li>
-              Khách hàng có nghĩa vụ tuân thủ thỏa thuận sử dụng dịch vụ của nhà phát triển hoặc đơn
-              vị cung cấp nền tảng gốc (ví dụ: OpenAI, Microsoft, JetBrains, v.v.).
-            </li>
-            <li>
-              PhoStore có quyền từ chối cung cấp dịch vụ hoặc khóa quyền truy cập đơn hàng nếu phát
-              hiện hành vi gian lận, lạm dụng hệ thống hoặc cố ý phát tán mã độc.
-            </li>
-          </ul>
-        </section>
-
-        {/* Section 5 */}
+        {/* 4. Trình tự giao kết hợp đồng */}
         <section id="giao-ket-hop-dong" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            5. Trình tự đặt hàng & Xác nhận giao dịch
+            4. Trình tự đặt hàng và xác nhận giao dịch điện tử
           </h2>
-          <p>
-            Quy trình giao kết hợp đồng mua bán điện tử trên website diễn ra qua các bước chuẩn hóa:
-          </p>
-          <ol className="list-decimal pl-5 space-y-2">
+          <ol className="list-decimal pl-5 space-y-1.5 text-slate-600">
             <li>
-              <strong>Lựa chọn sản phẩm:</strong> Khách hàng xem xét thông tin mô tả, thông số kỹ
-              thuật, giá cả niêm yết (đã bao gồm các chi phí hiện hành) và bấm mua hàng.
+              <strong>Chọn sản phẩm/dịch vụ:</strong> Người mua xem chi tiết mô tả kỹ thuật, giá
+              niêm yết, thời hạn bảo hành và thêm vào giỏ hàng hoặc nhấn &ldquo;Mua ngay&rdquo;.
             </li>
             <li>
-              <strong>Khởi tạo cổng thanh toán:</strong> Hệ thống sinh mã đơn hàng duy nhất và xuất mã
-              VietQR thanh toán trực tiếp qua cổng thanh toán trung gian payOS.
+              <strong>Kiểm tra và xác nhận đơn hàng:</strong> Tại trang Thanh toán, người mua kiểm
+              tra tên sản phẩm, số lượng, đơn giá, mã giảm giá (nếu có), tổng tiền thanh toán và lựa
+              chọn phương thức thanh toán.
             </li>
             <li>
-              <strong>Xác nhận thanh toán:</strong> Khi khách hàng hoàn tất chuyển khoản đúng số tiền
-              và nội dung, cổng payOS sẽ tự động gửi xác nhận giao dịch thành công về hệ thống PhoStore
-              ngay lập tức.
+              <strong>Thanh toán:</strong> Người mua thanh toán qua mã VietQR (cổng payOS) hoặc xác
+              nhận khấu trừ Số dư ví trả trước nội bộ.
             </li>
             <li>
-              <strong>Bàn giao sản phẩm số:</strong> Ngay khi xác nhận giao dịch thành công, hệ thống
-              tự động cấp phát thông tin kích hoạt, hiển thị dữ liệu bản quyền và kích hoạt liên kết tải
-              gói tệp tin (.ZIP) trong tài khoản khách hàng.
+              <strong>Xác nhận giao dịch &amp; bàn giao:</strong> Hệ thống tự động ghi nhận thanh
+              toán thành công, xác lập giao dịch và bàn giao sản phẩm số/dịch vụ tại trang chi tiết
+              đơn hàng trong{' '}
+              <Link href="/account/orders" className="text-brand-700 font-semibold hover:underline">
+                Đơn hàng &amp; Bản quyền
+              </Link>
+              .
             </li>
           </ol>
         </section>
 
-        {/* Section 6 */}
-        <section id="trach-nhiem-cac-ben" className="space-y-3">
+        {/* 5. Sở hữu trí tuệ */}
+        <section id="so-huu-tri-tue" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            6. Quyền và nghĩa vụ của các bên
+            5. Quyền sở hữu trí tuệ &amp; Phạm vi sử dụng sản phẩm số
           </h2>
-          <div className="space-y-3">
-            <div>
-              <h3 className="font-semibold text-slate-900">Quyền và trách nhiệm của PhoStore:</h3>
-              <ul className="list-disc pl-5 space-y-1 pt-1 text-slate-600">
-                <li>Cung cấp đúng, đủ sản phẩm số theo đơn đặt hàng đã thanh toán thành công.</li>
-                <li>Bảo mật dữ liệu cá nhân của khách hàng theo đúng quy định pháp luật.</li>
-                <li>
-                  Hỗ trợ kỹ thuật, giải đáp thắc mắc và tiếp nhận khiếu nại thông qua các kênh công
-                  bố chính thức.
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="font-semibold text-slate-900">Quyền và trách nhiệm của Khách hàng:</h3>
-              <ul className="list-disc pl-5 space-y-1 pt-1 text-slate-600">
-                <li>Thanh toán đầy đủ, chính xác giá trị đơn hàng theo mã VietQR do hệ thống tạo.</li>
-                <li>
-                  Kiểm tra và lưu trữ an toàn các thông tin bản quyền và tệp tin tải về sau khi nhận
-                  hàng.
-                </li>
-                <li>
-                  Không sử dụng sản phẩm số do PhoStore cung cấp vào mục đích vi phạm pháp luật nước
-                  Cộng hòa Xã hội Chủ nghĩa Việt Nam.
-                </li>
-              </ul>
-            </div>
-          </div>
+          <p>
+            Toàn bộ nội dung giao diện, nhãn hiệu, mã nguồn website thuộc quyền quản lý hợp pháp của
+            chủ quản PhoStore. Quyền sở hữu trí tuệ đối với các phần mềm, tài khoản dịch vụ thuộc về
+            nhà phát triển gốc tương ứng. Người mua được cấp quyền sử dụng hợp pháp trong đúng phạm
+            vi và thời hạn gói sản phẩm đã thanh toán.
+          </p>
         </section>
 
-        {/* Section 7 */}
-        <section id="mien-tru-trach-nhiem" className="space-y-3">
+        {/* 6. Hiệu lực và điều chỉnh */}
+        <section id="hieu-luc-dieu-chinh" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            7. Giới hạn trách nhiệm pháp lý
+            6. Hiệu lực và điều chỉnh quy định
           </h2>
           <p>
-            PhoStore cam kết tối đa hóa sự ổn định của hệ thống. Tuy nhiên, chúng tôi được miễn trừ
-            trách nhiệm trong các trường hợp bất khả kháng sau:
-          </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
-            <li>Sự cố đường truyền mạng diện rộng, gián đoạn kết nối của các nhà mạng viễn thông.</li>
-            <li>
-              Hệ thống xử lý của ngân hàng đối tác hoặc cổng payOS đang trong phiên bảo trì định kỳ
-              được thông báo trước.
-            </li>
-            <li>
-              Nhà cung cấp nền tảng gốc quốc tế thay đổi đột ngột chính sách sử dụng hoặc điều khoản dịch
-              vụ toàn cầu ngoài tầm kiểm soát hợp lý của PhoStore.
-            </li>
-          </ul>
-        </section>
-
-        {/* Section 8 */}
-        <section id="dieu-chinh-dieu-khoan" className="space-y-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            8. Sửa đổi & Hiệu lực thi hành
-          </h2>
-          <p>
-            PhoStore có quyền điều chỉnh, bổ sung nội dung Điều khoản này khi cần thiết để phù hợp
-            với quy định pháp luật hiện hành và định hướng vận hành. Các thay đổi sẽ có hiệu lực ngay
-            khi được đăng tải trên website.
+            Quy định này có hiệu lực kể từ ngày công bố công khai trên nền tảng PhoStore. Khi có
+            thay đổi để phù hợp quy định pháp luật hoặc thực tế vận hành, PhoStore sẽ cập nhật công
+            khai bản sửa đổi cùng ngày cập nhật trên website trước khi áp dụng cho các giao dịch mới.
           </p>
           <p>
-            Để tìm hiểu thêm về quy trình mua hàng và chính sách bảo vệ người tiêu dùng, Quý khách có
-            thể tham khảo thêm{' '}
-            <Link href="/policies/privacy" className="text-brand-700 font-semibold hover:underline">
-              Chính sách bảo mật
-            </Link>
-            ,{' '}
-            <Link href="/policies/payment" className="text-brand-700 font-semibold hover:underline">
-              Chính sách thanh toán
-            </Link>{' '}
-            và{' '}
-            <Link href="/support/complaints" className="text-brand-700 font-semibold hover:underline">
-              Quy trình giải quyết khiếu nại
+            Các điều kiện hoặc hạn chế cụ thể trong việc cung cấp hàng hóa, dịch vụ được quy định
+            riêng tại{' '}
+            <Link href="/policies/conditions" className="text-brand-700 font-semibold hover:underline">
+              Các điều kiện hoặc hạn chế trong việc cung cấp hàng hóa hoặc dịch vụ
             </Link>
             .
           </p>
+          <LegalEntityCard />
         </section>
       </div>
     </PolicyLayout>

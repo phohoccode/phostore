@@ -29,6 +29,7 @@
     "db:seed": "pnpm --filter @sumistore/database seed:local",
     "db:where": "pnpm --filter @sumistore/database exec tsx src/where.ts",
     "config:check": "tsx scripts/config-check.mts",
+    "compliance:pdf": "node scripts/export-moit-policies-pdf.mjs",
     "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {

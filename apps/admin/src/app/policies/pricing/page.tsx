@@ -5,143 +5,154 @@ import { PolicyLayout } from '@/components/policy/policy-layout';
 import { LegalEntityCard } from '@/components/policy/legal-entity-card';
 
 export const metadata: Metadata = {
-  title: 'Chính sách giá | PhoStore',
+  title: 'Chính sách về giá | PhoStore',
   description:
-    'Quy định về đồng tiền niêm yết (VND), nghĩa vụ thuế, phí giao dịch, nguyên tắc chốt giá và áp dụng mã giảm giá tại website thương mại điện tử PhoStore.',
+    'Quy định công khai về đơn vị tiền tệ niêm yết (VND), cấu phần giá, thuế, chi phí phát sinh, nguyên tắc chốt giá và mã giảm giá theo Điều 8 Nghị định số 248/2026/NĐ-CP.',
 };
 
 const TOC = [
-  { id: 'don-vi-tien-te', title: '1. Đơn vị tiền tệ & Niêm yết giá công khai' },
-  { id: 'thue-va-phu-phi', title: '2. Tình trạng thuế & Các khoản phí phát sinh' },
-  { id: 'thay-doi-va-chot-gia', title: '3. Nguyên tắc thay đổi & Thời điểm chốt giá' },
-  { id: 'ma-giam-gia', title: '4. Quy tắc áp dụng mã giảm giá & Khuyến mại' },
-  { id: 'doi-soat-chenh-lech', title: '5. Xử lý chênh lệch giá & Liên hệ hỗ trợ' },
+  { id: 'don-vi-tien-te', title: '1. Đơn vị tiền tệ và niêm yết giá công khai' },
+  { id: 'cau-phan-gia-thue-phi', title: '2. Cấu phần giá, thuế và các khoản chi phí liên quan' },
+  { id: 'thay-doi-va-chot-gia', title: '3. Nguyên tắc cập nhật giá và thời điểm chốt giá' },
+  { id: 'ma-giam-gia', title: '4. Quy tắc áp dụng mã giảm giá và khuyến mại' },
+  { id: 'doi-soat-chenh-lech', title: '5. Xử lý chênh lệch thanh toán và liên hệ hỗ trợ' },
 ];
 
 export default function PricingPolicyPage() {
   return (
     <PolicyLayout
-      badge="Minh bạch giá bán"
-      title="Chính sách giá"
-      description="Quy định công khai về đơn vị tiền tệ niêm yết, thuế, phí giao dịch, nguyên tắc chốt giá đơn hàng và áp dụng mã giảm giá tại PhoStore."
-      lastUpdated="01/12/2026"
+      badge="Điều 8 • Nghị định 248/2026/NĐ-CP"
+      title="Chính sách về giá"
+      description="Quy định công khai về giá bán hàng hóa số, dịch vụ, tình trạng thuế, các khoản chi phí phát sinh (0 ₫), nguyên tắc chốt giá và áp dụng mã giảm giá trên nền tảng PhoStore."
+      lastUpdated="08/12/2026"
       tableOfContents={TOC}
     >
       <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
-        {/* Section 1 */}
+        <p>
+          Chính sách về giá này được công bố theo quy định tại{' '}
+          <strong>Điều 8 Nghị định số 248/2026/NĐ-CP ngày 30/6/2026</strong> quy định chi tiết một
+          số điều của Luật Thương mại điện tử số 122/2025/QH15.
+        </p>
+
+        {/* 1. Đơn vị tiền tệ & niêm yết giá */}
         <section id="don-vi-tien-te" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            1. Đơn vị tiền tệ & Niêm yết giá công khai
+            1. Đơn vị tiền tệ và niêm yết giá công khai
           </h2>
           <p>
-            Toàn bộ hàng hóa số, gói bản quyền phần mềm và dịch vụ trên website PhoStore (và kênh
-            Telegram Bot đồng bộ) được niêm yết thống nhất bằng <strong>Đồng Việt Nam (VND)</strong>.
+            Toàn bộ sản phẩm số, mã kích hoạt bản quyền và dịch vụ trên nền tảng PhoStore (và kênh
+            Telegram Bot đồng bộ) được niêm yết công khai, thống nhất bằng{' '}
+            <strong>Đồng Việt Nam (VND)</strong>.
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>
-              Giá bán lẻ cho từng gói sản phẩm được hiển thị công khai, rõ ràng ngay tại danh mục sản
-              phẩm và trang chi tiết sản phẩm trước khi khách hàng nhấn đặt mua.
+              Đơn giá bán của từng sản phẩm/dịch vụ được hiển thị trực tiếp, rõ ràng tại trang danh
+              mục sản phẩm, trang chi tiết sản phẩm, giỏ hàng và màn hình xác nhận thanh toán.
             </li>
             <li>
-              Không áp dụng hình thức định giá ẩn hoặc thu thêm phụ phí ngoài tổng số tiền hiển thị
-              tại bước xác nhận thanh toán.
+              Toàn bộ cấu phần giá (tạm tính, mức giảm giá nếu có, phí phát sinh và tổng số tiền
+              thanh toán cuối cùng) được hiển thị đầy đủ trước khi người mua nhấn xác nhận đặt hàng.
             </li>
           </ul>
         </section>
 
-        {/* Section 2 */}
-        <section id="thue-va-phu-phi" className="space-y-3">
+        {/* 2. Cấu phần giá, thuế và chi phí liên quan */}
+        <section id="cau-phan-gia-thue-phi" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            2. Tình trạng thuế & Các khoản phí phát sinh
+            2. Cấu phần giá, thuế và các khoản chi phí liên quan
           </h2>
           <div className="rounded-none border-l-2 border-emerald-500 bg-emerald-50/60 p-4 space-y-1.5">
-            <span className="font-bold text-emerald-950 block">Tổng chi phí minh bạch tại Checkout:</span>
+            <span className="font-bold text-emerald-950 block">Minh bạch tổng chi phí thanh toán:</span>
             <p className="text-xs text-emerald-900 leading-relaxed">
-              Giá niêm yết là giá bán cuối cùng áp dụng cho khách hàng cá nhân/tiêu dùng trên nền
-              tảng. <strong>Phí xử lý giao dịch thanh toán: 0 ₫</strong> và{' '}
-              <strong>Phí giao hàng/bàn giao sản phẩm số trực tuyến: 0 ₫</strong>.
+              Giá niêm yết là giá bán cuối cùng người mua phải thanh toán trên nền tảng PhoStore.{' '}
+              <strong>Phí xử lý thanh toán: 0 ₫</strong> và{' '}
+              <strong>Phí giao hàng/bàn giao trực tuyến: 0 ₫</strong>. Không phát sinh phụ phí ẩn
+              trong quá trình giao dịch.
             </p>
           </div>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>
-              <strong>Thuế giá trị gia tăng (VAT) & nghĩa vụ thuế:</strong> Giá niêm yết trên website
-              đã bao gồm các nghĩa vụ thuế theo phương pháp kê khai/nộp thuế hiện hành của chủ thể
-              vận hành (trừ trường hợp khách hàng doanh nghiệp có thỏa thuận xuất hóa đơn giá trị gia
-              tăng riêng theo quy định). Trường hợp sản phẩm có thay đổi cơ chế thuế theo quy định
-              nhà nước, PhoStore sẽ thông báo rõ tại trang thanh toán trước khi xác nhận đơn.
+              <strong>Tình trạng thuế:</strong> Giá niêm yết trên website đã bao gồm nghĩa vụ thuế
+              theo phương pháp kê khai, nộp thuế hiện hành áp dụng đối với Hộ kinh doanh chủ quản
+              nền tảng theo quy định pháp luật thuế Việt Nam. Trường hợp có thay đổi chính sách thuế
+              ảnh hưởng đến cấu phần giá, PhoStore sẽ cập nhật công khai trên nền tảng trước khi áp
+              dụng.
             </li>
             <li>
-              <strong>Phí chuyển khoản ngân hàng (nếu có):</strong> PhoStore không thu phụ phí thanh
-              toán qua VietQR hay Số dư ví. Mọi loại phí chuyển tiền nội địa/liên ngân hàng (nếu
-              ngân hàng của người mua áp dụng) do ngân hàng phát hành thẻ/tài khoản quy định.
+              <strong>Chi phí bàn giao / vận chuyển:</strong> Sản phẩm và dịch vụ được cung ứng hoàn
+              toàn trực tuyến với mức phí <strong>0 ₫</strong> (không phát sinh cước vận chuyển vật
+              lý).
+            </li>
+            <li>
+              <strong>Phí dịch vụ ngân hàng (nếu có):</strong> PhoStore không thu bất kỳ khoản phụ
+              phí thanh toán nào. Phí chuyển tiền liên ngân hàng (nếu ngân hàng của người mua có áp
+              dụng) thực hiện theo biểu phí công khai của ngân hàng nơi người mua mở tài khoản.
             </li>
           </ul>
         </section>
 
-        {/* Section 3 */}
+        {/* 3. Nguyên tắc cập nhật giá và chốt giá */}
         <section id="thay-doi-va-chot-gia" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Nguyên tắc thay đổi & Thời điểm chốt giá
+            3. Nguyên tắc cập nhật giá và thời điểm chốt giá
           </h2>
           <p>
-            Do đặc thù tài nguyên số và bản quyền phần mềm phụ thuộc vào biến động chi phí từ nhà
-            cung cấp gốc và tỷ giá quốc tế, giá niêm yết trên website có thể được cập nhật theo thời
-            gian thực:
+            Giá bán niêm yết có thể được điều chỉnh công khai theo biến động chi phí nguồn cung bản
+            quyền và tỷ giá quốc tế, tuân theo các nguyên tắc sau:
           </p>
           <ol className="list-decimal pl-5 space-y-2 text-slate-600">
             <li>
-              <strong>Kiểm tra giá trước khi thanh toán:</strong> Tại bước tạo đơn hàng ở trang{' '}
+              <strong>Đối chiếu giá tại bước thanh toán:</strong> Tại màn hình{' '}
               <Link href="/checkout" className="text-brand-700 font-semibold hover:underline">
                 Thanh toán
               </Link>
-              , hệ thống tự động đối chiếu đơn giá mới nhất từ máy chủ. Nếu đơn giá vừa thay đổi so
-              với thời điểm khách hàng thêm vào giỏ, màn hình sẽ hiển thị cảnh báo rõ đơn giá cũ và
-              đơn giá mới để khách hàng chủ động xác nhận lại trước khi tạo mã thanh toán.
+              , hệ thống kiểm tra đơn giá mới nhất từ máy chủ. Nếu giá thay đổi so với thời điểm
+              thêm vào giỏ hàng, hệ thống thông báo rõ đơn giá cũ và đơn giá mới để người mua chủ
+              động xác nhận lại trước khi đặt hàng.
             </li>
             <li>
-              <strong>Thời điểm chốt giá cố định:</strong> Ngay khi khách hàng nhấn{' '}
-              <em>&ldquo;Tạo mã thanh toán VietQR&rdquo;</em> hoặc xác nhận trừ{' '}
-              <em>&ldquo;Số dư ví&rdquo;</em>, tổng số tiền đơn hàng được khóa cố định trong suốt
-              thời hạn hiệu lực của phiên giao dịch (15 phút đối với mã VietQR).
+              <strong>Thời điểm chốt giá cố định:</strong> Ngay khi người mua nhấn{' '}
+              <em>&ldquo;Tạo mã thanh toán VietQR&rdquo;</em> hoặc xác nhận thanh toán bằng{' '}
+              <em>&ldquo;Số dư ví&rdquo;</em>, tổng số tiền đơn hàng được cố định và không thay đổi
+              trong suốt thời hạn hiệu lực của phiên giao dịch (15 phút đối với mã VietQR).
             </li>
             <li>
-              <strong>Đơn hàng hết hạn hoặc giá biến động bất thường:</strong> Nếu mã VietQR hết
-              hạn mà khách hàng chưa thanh toán, hoặc hệ thống phát hiện chênh lệch giá đầu vào vượt
-              ngưỡng an toàn trước khi chốt đơn, giao dịch sẽ tạm dừng để bảo vệ quyền lợi hai bên.
+              <strong>Bảo vệ trước biến động bất thường:</strong> Nếu phiên thanh toán hết hạn mà
+              chưa thanh toán hoặc giá nguồn biến động vượt ngưỡng an toàn trước khi chốt đơn, hệ
+              thống sẽ tạm dừng khởi tạo đơn để đảm bảo minh bạch cho hai bên.
             </li>
           </ol>
         </section>
 
-        {/* Section 4 */}
+        {/* 4. Mã giảm giá và khuyến mại */}
         <section id="ma-giam-gia" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            4. Quy tắc áp dụng mã giảm giá & Khuyến mại
+            4. Quy tắc áp dụng mã giảm giá và khuyến mại
           </h2>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>
-              Khách hàng có thể nhập mã giảm giá hợp lệ tại bước thanh toán để được khấu trừ trực
-              tiếp trên tổng giá trị đơn hàng (giá tạm tính, mức giảm và số tiền thực trả cuối cùng
-              được hiển thị minh bạch trước khi xác nhận).
+              Người mua có thể nhập mã giảm giá hợp lệ tại bước thanh toán; số tiền giảm và tổng
+              tiền thực trả được hiển thị chi tiết trước khi xác nhận đơn hàng.
             </li>
             <li>
-              Mỗi mã giảm giá tuân thủ điều kiện cụ thể về thời gian hiệu lực, nhóm sản phẩm áp dụng,
-              giá trị đơn hàng tối thiểu và giới hạn lượt sử dụng. Mỗi đơn hàng áp dụng tối đa 01 mã
-              giảm giá và không quy đổi thành tiền mặt.
+              Điều kiện áp dụng của từng mã giảm giá (thời gian hiệu lực, nhóm sản phẩm áp dụng, giá
+              trị đơn tối thiểu, giới hạn lượt dùng) được công bố kèm theo chương trình. Mỗi đơn
+              hàng áp dụng tối đa 01 mã giảm giá và không quy đổi thành tiền mặt.
             </li>
           </ul>
         </section>
 
-        {/* Section 5 */}
+        {/* 5. Đối soát chênh lệch */}
         <section id="doi-soat-chenh-lech" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            5. Xử lý chênh lệch giá & Liên hệ hỗ trợ
+            5. Xử lý chênh lệch thanh toán và liên hệ hỗ trợ
           </h2>
           <p>
-            Trường hợp khách hàng chuyển khoản sai số tiền so với mã đơn đã chốt hoặc có thắc mắc về
-            hiển thị giá, khuyến mại, vui lòng liên hệ ngay bộ phận hỗ trợ qua các kênh chính thức
-            bên dưới kèm mã đơn hàng để được đối soát và xử lý theo{' '}
+            Trường hợp người mua chuyển khoản sai số tiền so với tổng tiền đã chốt trên đơn hàng
+            hoặc có thắc mắc về giá niêm yết, vui lòng liên hệ ngay bộ phận hỗ trợ kèm mã đơn hàng
+            và biên lai chuyển khoản để được đối soát, xử lý theo{' '}
             <Link href="/policies/refund" className="text-brand-700 font-semibold hover:underline">
-              Chính sách hoàn tiền
+              Chính sách về đổi trả hàng và hoàn tiền
             </Link>
             .
           </p>

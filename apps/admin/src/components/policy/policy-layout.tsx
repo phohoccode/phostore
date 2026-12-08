@@ -4,27 +4,32 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  FileText,
+  Building2,
   Shield,
-  CreditCard,
+  Scale,
+  AlertCircle,
   Tag,
+  Ban,
+  CreditCard,
+  SlidersHorizontal,
   Truck,
   RotateCcw,
+  Laptop,
+  PowerOff,
   ShieldCheck,
-  AlertCircle,
   HelpCircle,
   BookOpen,
   ChevronRight,
-  ExternalLink,
   Mail,
   Phone,
+  type LucideIcon,
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 import { SupportContactLinks } from '@/components/storefront/support-contact-links';
 import { StatusBadge } from '@/components/Badge';
-import { getSiteLegalConfig } from '@/config/site-legal';
+import { DECREE_248_POLICIES, getSiteLegalConfig } from '@/config/site-legal';
 
 export interface PolicyTocItem {
   id: string;
@@ -40,46 +45,26 @@ export interface PolicyLayoutProps {
   children: React.ReactNode;
 }
 
-const POLICY_NAV_LINKS = [
-  {
-    href: '/policies/terms',
-    label: 'Điều khoản sử dụng',
-    icon: FileText,
-  },
-  {
-    href: '/policies/privacy',
-    label: 'Bảo mật dữ liệu cá nhân',
-    icon: Shield,
-  },
-  {
-    href: '/policies/payment',
-    label: 'Chính sách thanh toán',
-    icon: CreditCard,
-  },
-  {
-    href: '/policies/pricing',
-    label: 'Chính sách giá',
-    icon: Tag,
-  },
-  {
-    href: '/policies/delivery',
-    label: 'Giao nhận sản phẩm số',
-    icon: Truck,
-  },
-  {
-    href: '/policies/refund',
-    label: 'Đổi trả & Hoàn tiền',
-    icon: RotateCcw,
-  },
+const SIDEBAR_ICONS: Record<string, LucideIcon> = {
+  '/policies/owner': Building2,
+  '/policies/privacy': Shield,
+  '/policies/terms': Scale,
+  '/support/complaints': AlertCircle,
+  '/policies/pricing': Tag,
+  '/policies/conditions': Ban,
+  '/policies/payment': CreditCard,
+  '/policies/display-priority': SlidersHorizontal,
+  '/policies/delivery': Truck,
+  '/policies/refund': RotateCcw,
+  '/policies/service-delivery': Laptop,
+  '/policies/service-termination': PowerOff,
+};
+
+const SUPPLEMENTAL_NAV_LINKS = [
   {
     href: '/policies/warranty',
     label: 'Chính sách bảo hành',
     icon: ShieldCheck,
-  },
-  {
-    href: '/support/complaints',
-    label: 'Giải quyết khiếu nại',
-    icon: AlertCircle,
   },
   {
     href: '/guide/purchase',
@@ -96,7 +81,7 @@ export function PolicyLayout({
   badge = 'Chính sách & Quy định',
   title,
   description,
-  lastUpdated = 'Tháng 11/2026',
+  lastUpdated = '08/12/2026',
   tableOfContents,
   children,
 }: PolicyLayoutProps) {
@@ -144,8 +129,10 @@ export function PolicyLayout({
               </p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 pt-1">
                 <span>Cập nhật lần cuối: {lastUpdated}</span>
-                <span className="hidden sm:inline" aria-hidden="true">•</span>
-                <span>Nền tảng thương mại điện tử PhoStore</span>
+                <span className="hidden sm:inline" aria-hidden="true">
+                  •
+                </span>
+                <span>Nền tảng thương mại điện tử kinh doanh trực tiếp {legal.brandName}</span>
               </div>
             </div>
           </header>
@@ -154,13 +141,13 @@ export function PolicyLayout({
           <div className="rounded-none border border-slate-200 bg-white p-4 text-xs text-slate-600 leading-relaxed space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
               <ShieldCheck className="h-4 w-4 text-brand-600 shrink-0" />
-              <span>Quy chế hoạt động & Thông báo pháp lý</span>
+              <span>Công bố thông tin theo Luật Thương mại điện tử &amp; Nghị định 248/2026/NĐ-CP</span>
             </div>
             <p className="text-slate-500">
-              Văn bản này quy định quy chế vận hành, giao dịch và quyền lợi của người tiêu dùng khi
-              mua sắm sản phẩm số tại PhoStore. Các quy định được xây dựng trên cơ sở thực tế vận
-              hành hệ thống (thanh toán VietQR qua cổng payOS hoặc Số dư ví nội bộ, giao hàng số
-              trực tuyến) phù hợp với quy định pháp luật Việt Nam về thương mại điện tử.
+              Văn bản này được xây dựng và công khai theo đúng bố cục, trình tự Chương II (Điều 4
+              đến Điều 16) Nghị định số 248/2026/NĐ-CP ngày 30/6/2026 quy định chi tiết một số điều
+              của Luật Thương mại điện tử số 122/2025/QH15, phản ánh chính xác thực tế vận hành của
+              nền tảng thương mại điện tử kinh doanh trực tiếp {legal.brandName}.
             </p>
           </div>
 
@@ -193,9 +180,7 @@ export function PolicyLayout({
               )}
 
               {/* Policy Body - Flat UI */}
-              <div className="pt-2 space-y-8">
-                {children}
-              </div>
+              <div className="pt-2 space-y-8">{children}</div>
             </article>
 
             {/* Sidebar Navigation */}
@@ -224,36 +209,74 @@ export function PolicyLayout({
                 </div>
               )}
 
-              {/* All Policies Links */}
+              {/* Decree 248 Policies Links in exact legal order */}
               <div className="rounded-none border border-slate-200/90 bg-white p-5 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
-                  Danh mục chính sách
+                  Chính sách công khai (Điều 4 – 16)
                 </h3>
-                <nav aria-label="Danh mục chính sách" className="space-y-1 text-xs">
-                  {POLICY_NAV_LINKS.map((link) => {
+                <nav aria-label="Danh mục chính sách theo Nghị định 248" className="space-y-1 text-xs">
+                  {DECREE_248_POLICIES.map((policy) => {
+                    const isActive = pathname === policy.href;
+                    const Icon = SIDEBAR_ICONS[policy.href] ?? Scale;
+                    return (
+                      <Link
+                        key={policy.href}
+                        href={policy.href}
+                        className={`control flex items-center justify-between gap-2 px-3 transition font-medium ${
+                          isActive
+                            ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/70'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              isActive ? 'text-brand-600' : 'text-slate-400'
+                            }`}
+                          />
+                          <span className="truncate">
+                            <span className="text-[10px] font-mono text-slate-400 mr-1">
+                              {policy.article}:
+                            </span>
+                            {policy.label}
+                          </span>
+                        </div>
+                        <ChevronRight className="h-3 w-3 text-slate-300 shrink-0" />
+                      </Link>
+                    );
+                  })}
+                </nav>
+
+                <div className="pt-2 border-t border-slate-100 space-y-1 text-xs">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 pb-1">
+                    Hỗ trợ bổ sung
+                  </div>
+                  {SUPPLEMENTAL_NAV_LINKS.map((link) => {
                     const isActive = pathname === link.href;
                     const Icon = link.icon;
                     return (
                       <Link
                         key={link.href}
                         href={link.href}
-                        className={`control flex items-center justify-between px-3 transition font-medium ${
+                        className={`control flex items-center justify-between gap-2 px-3 transition font-medium ${
                           isActive
                             ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/70'
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
                           <Icon
-                            className={`h-4 w-4 ${isActive ? 'text-brand-600' : 'text-slate-400'}`}
+                            className={`h-4 w-4 shrink-0 ${
+                              isActive ? 'text-brand-600' : 'text-slate-400'
+                            }`}
                           />
-                          <span>{link.label}</span>
+                          <span className="truncate">{link.label}</span>
                         </div>
-                        <ChevronRight className="h-3 w-3 text-slate-300" />
+                        <ChevronRight className="h-3 w-3 text-slate-300 shrink-0" />
                       </Link>
                     );
                   })}
-                </nav>
+                </div>
               </div>
 
               {/* Support Contact Box */}
