@@ -275,11 +275,34 @@ export type SupplierSyncStatusDto = {
   intervalSeconds: number;
 };
 
+export type WebsiteMaintenanceConfigDto = {
+  enabled: boolean;
+  title: string;
+  message: string;
+  expectedEndAt: string | null;
+};
+
+export type WebsiteMaintenancePatch = {
+  enabled: boolean;
+  title?: string;
+  message?: string;
+  expectedEndAt?: string | null;
+};
+
+export type PublicWebsiteMaintenanceDto = WebsiteMaintenanceConfigDto & {
+  updatedAt: string | null;
+};
+
+export const DEFAULT_WEBSITE_MAINTENANCE_TITLE = 'Website đang bảo trì nâng cấp';
+export const DEFAULT_WEBSITE_MAINTENANCE_MESSAGE =
+  'PhoStore đang nâng cấp hệ thống để phục vụ Quý khách tốt hơn. Mọi đơn hàng đã thanh toán và số dư tài khoản đều được bảo toàn tuyệt đối.';
+
 export type AdminSettingsDto = {
   available: boolean;
   values: {
     integrationMode: 'live' | 'offline';
     salesMaintenance: boolean;
+    websiteMaintenance?: WebsiteMaintenanceConfigDto;
     paymentRuntimeMode: 'disabled' | 'test' | 'live';
     purchaseRuntimeMode: 'disabled' | 'test' | 'live';
     botPollingEnabled: boolean;
@@ -294,6 +317,7 @@ export type AdminSettingsDto = {
 
 export type AdminSettingsPatch = {
   salesMaintenance: boolean;
+  websiteMaintenance?: WebsiteMaintenancePatch;
   catalogSyncIntervalSeconds?: number;
   supplierSyncIntervals?: Partial<Record<CatalogSupplierId, number>>;
   /** Optional admin overrides. When absent, the server uses the env default. */

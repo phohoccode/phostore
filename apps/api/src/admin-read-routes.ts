@@ -241,6 +241,21 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     const parsed = z
       .object({
         salesMaintenance: z.boolean(),
+        websiteMaintenance: z
+          .object({
+            enabled: z.boolean(),
+            title: z.string().max(120).optional(),
+            message: z.string().max(600).optional(),
+            expectedEndAt: z
+              .string()
+              .refine((v) => v.trim() === '' || Number.isFinite(Date.parse(v)), {
+                message: 'INVALID_EXPECTED_END_AT',
+              })
+              .nullable()
+              .optional(),
+          })
+          .strict()
+          .optional(),
         catalogSyncIntervalSeconds: syncIntervalSchema,
         supplierSyncIntervals: z
           .object({
@@ -287,6 +302,22 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
         : undefined;
       const patch: AdminSettingsPatch = {
         salesMaintenance: parsed.data.salesMaintenance,
+        ...(parsed.data.websiteMaintenance === undefined
+          ? {}
+          : {
+              websiteMaintenance: {
+                enabled: parsed.data.websiteMaintenance.enabled,
+                ...(parsed.data.websiteMaintenance.title === undefined
+                  ? {}
+                  : { title: parsed.data.websiteMaintenance.title }),
+                ...(parsed.data.websiteMaintenance.message === undefined
+                  ? {}
+                  : { message: parsed.data.websiteMaintenance.message }),
+                ...(parsed.data.websiteMaintenance.expectedEndAt === undefined
+                  ? {}
+                  : { expectedEndAt: parsed.data.websiteMaintenance.expectedEndAt }),
+              },
+            }),
         ...(parsed.data.catalogSyncIntervalSeconds === undefined
           ? {}
           : { catalogSyncIntervalSeconds: parsed.data.catalogSyncIntervalSeconds }),

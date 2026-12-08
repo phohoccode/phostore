@@ -283,6 +283,8 @@ export async function fetchPublicPromotions(
  */
 export function getCheckoutErrorMessage(code: string, status?: number): string {
   switch (code) {
+    case 'WEBSITE_MAINTENANCE':
+      return 'Website đang bảo trì nâng cấp. Vui lòng thử lại sau.';
     case 'SALES_MAINTENANCE':
       return 'Cửa hàng đang tạm dừng nhận đơn mới. Vui lòng thử lại sau.';
     case 'PURCHASE_RUNTIME_DISABLED':

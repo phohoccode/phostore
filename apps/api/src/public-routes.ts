@@ -1,8 +1,39 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+  DEFAULT_WEBSITE_MAINTENANCE_TITLE,
+} from '@sumistore/contracts';
 import { PaymentError, PaymentWebhookVerificationError } from '@sumistore/payments';
 import type { ApiOptions } from './server.js';
 import { sameSecret, telegramUpdateSchema } from './server-shared.js';
 export function registerPublicRoutes(app: FastifyInstance, options: ApiOptions) {
+  app.get('/api/public/site-maintenance', async (request: FastifyRequest, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    try {
+      const data = options.readWebsiteMaintenance
+        ? await options.readWebsiteMaintenance()
+        : {
+            enabled: false,
+            title: DEFAULT_WEBSITE_MAINTENANCE_TITLE,
+            message: DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+            expectedEndAt: null,
+            updatedAt: null,
+          };
+      return { data, requestId: request.id };
+    } catch {
+      // Fail-open so a transient database blip never accidentally locks out the storefront.
+      return {
+        data: {
+          enabled: false,
+          title: DEFAULT_WEBSITE_MAINTENANCE_TITLE,
+          message: DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+          expectedEndAt: null,
+          updatedAt: null,
+        },
+        requestId: request.id,
+      };
+    }
+  });
   app.post('/webhooks/telegram', async (request: FastifyRequest, reply) => {
     if (!options.telegramSecret) {
       return reply.code(503).send({ error: 'telegram_webhook_not_configured' });

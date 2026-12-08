@@ -129,3 +129,52 @@ test('settings store persists per-supplier sync intervals (1-30m / off) and expo
   assert.equal(updated.values?.supplierSchedulers?.nghienai?.lastRunStatus, 'SUCCEEDED');
   assert.equal(updated.values?.supplierSchedulers?.canboso?.intervalSeconds, 300);
 });
+
+test('settings store persists website_maintenance config and invalidates public maintenance cache immediately', async () => {
+  const subject = 'settings-website-maint-owner';
+  await db.pool.query("INSERT INTO admin_users(auth_subject,role) VALUES($1,'OWNER')", [subject]);
+  const store = createAdminSettingsStore(db.pool, parseEnv({ APP_ENV: 'test' }));
+
+  const beforePublic = await store.readPublicWebsiteMaintenance();
+  assert.equal(beforePublic.enabled, false);
+
+  const enabled = await store.update(
+    {
+      salesMaintenance: false,
+      websiteMaintenance: {
+        enabled: true,
+        title: 'Nâng cấp định kỳ',
+        message: 'Hệ thống đang cập nhật phiên bản mới.',
+        expectedEndAt: '2026-12-08T18:00:00.000Z',
+      },
+    },
+    subject,
+  );
+  assert.equal(enabled.values?.websiteMaintenance?.enabled, true);
+  assert.equal(enabled.values?.websiteMaintenance?.title, 'Nâng cấp định kỳ');
+  assert.equal(
+    enabled.values?.websiteMaintenance?.expectedEndAt,
+    '2026-12-08T18:00:00.000Z',
+  );
+
+  // Public reader must reflect update immediately (cache invalidated on write)
+  const afterEnable = await store.readPublicWebsiteMaintenance();
+  assert.equal(afterEnable.enabled, true);
+  assert.equal(afterEnable.title, 'Nâng cấp định kỳ');
+
+  await store.update(
+    {
+      salesMaintenance: false,
+      websiteMaintenance: {
+        enabled: false,
+        title: 'Nâng cấp định kỳ',
+        message: 'Hệ thống đang cập nhật phiên bản mới.',
+        expectedEndAt: null,
+      },
+    },
+    subject,
+  );
+  const afterDisable = await store.readPublicWebsiteMaintenance();
+  assert.equal(afterDisable.enabled, false);
+  assert.equal(afterDisable.expectedEndAt, null);
+});

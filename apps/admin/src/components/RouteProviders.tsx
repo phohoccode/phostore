@@ -14,6 +14,7 @@ import {
   useCustomerAnnouncements,
 } from '@/lib/customer-announcements-context';
 import { DotPatternBackground } from '@/components/storefront/dot-pattern';
+import { AdminMaintenanceBanner } from '@/components/storefront/admin-maintenance-banner';
 import { ThemeProvider } from '@/lib/theme-context';
 
 const LazyToaster = dynamic(
@@ -72,6 +73,7 @@ function SurfaceProviders({ children }: { children: React.ReactNode }) {
         <CustomerAuthProvider>
           <CartProvider>
             <CustomerAnnouncementsProvider>
+              <AdminMaintenanceBanner />
               <AnnouncementModalGate />
               {!hasSectionDotBackground && <DotPatternBackground />}
               {children}

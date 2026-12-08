@@ -15,6 +15,7 @@ import {
   SettingsSuppliersSection,
   SettingsThemeSection,
 } from '@/components/settings/settings-sections';
+import { WebsiteMaintenanceSection } from '@/components/settings/WebsiteMaintenanceSection';
 import { formatShortDateTimeVi } from '@/lib/formatters';
 import { useAdminSettingsController } from '@/lib/use-admin-settings';
 
@@ -27,6 +28,7 @@ export default function SettingsPage() {
     error,
     settings,
     flags,
+    websiteMaintenance,
     isSaving,
     supplierIntervals,
     supplierSales,
@@ -51,9 +53,14 @@ export default function SettingsPage() {
           subtitle="Quản lý nhận đơn, thanh toán và việc cập nhật sản phẩm của cửa hàng"
           badge={
             activeTab === 'system' && flags ? (
-              <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'}>
-                {flags.salesMaintenance ? 'Đang tạm dừng nhận đơn' : 'Đang hoạt động'}
-              </StatusBadge>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {websiteMaintenance.enabled && (
+                  <StatusBadge tone="warning">Website đang bảo trì</StatusBadge>
+                )}
+                <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'}>
+                  {flags.salesMaintenance ? 'Đang tạm dừng nhận đơn' : 'Đang hoạt động'}
+                </StatusBadge>
+              </div>
             ) : undefined
           }
           actions={
@@ -121,6 +128,13 @@ export default function SettingsPage() {
 
             {!isLoading && !error && flags && settings && (
               <div className="space-y-6">
+                <WebsiteMaintenanceSection
+                  config={websiteMaintenance}
+                  userRole={userRole}
+                  isSaving={isSaving}
+                  onSave={(patch) => persistSettings({ websiteMaintenance: patch })}
+                />
+
                 <SettingsOperationsSection controls={operationControls} isSaving={isSaving} />
 
                 <SettingsSuppliersSection

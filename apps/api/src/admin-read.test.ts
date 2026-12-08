@@ -432,3 +432,91 @@ test('getOrder decrypts customer activation purchaseInputs when keyring is confi
   const adminDetail = await withKey.getOrder(orderId, 'admin');
   assert.deepEqual(adminDetail?.purchaseInputs, inputsPayload);
 });
+
+test('public site-maintenance endpoint reflects state and blocks web checkout quote with 503 WEBSITE_MAINTENANCE', async () => {
+  let maintenanceState = {
+    enabled: false,
+    title: 'Website đang bảo trì nâng cấp',
+    message: 'Đang bảo trì hệ thống.',
+    expectedEndAt: null as string | null,
+    updatedAt: '2026-12-08T00:00:00.000Z',
+  };
+  const app = createApi({
+    readWebsiteMaintenance: async () => maintenanceState,
+    updateAdminSettings: async (patch) => {
+      if (patch.websiteMaintenance) {
+        maintenanceState = {
+          enabled: patch.websiteMaintenance.enabled,
+          title: patch.websiteMaintenance.title ?? maintenanceState.title,
+          message: patch.websiteMaintenance.message ?? maintenanceState.message,
+          expectedEndAt:
+            patch.websiteMaintenance.expectedEndAt !== undefined
+              ? patch.websiteMaintenance.expectedEndAt
+              : maintenanceState.expectedEndAt,
+          updatedAt: '2026-12-08T01:00:00.000Z',
+        };
+      }
+      return {
+        available: true,
+        values: {
+          integrationMode: 'offline',
+          salesMaintenance: patch.salesMaintenance,
+          websiteMaintenance: {
+            enabled: maintenanceState.enabled,
+            title: maintenanceState.title,
+            message: maintenanceState.message,
+            expectedEndAt: maintenanceState.expectedEndAt,
+          },
+          paymentRuntimeMode: 'disabled',
+          purchaseRuntimeMode: 'disabled',
+          botPollingEnabled: false,
+          catalogSyncIntervalSeconds: 600,
+          supplierDataMaxAgeSeconds: 300,
+        },
+        updatedAt: maintenanceState.updatedAt,
+      };
+    },
+    verifyAdmin: async (request) =>
+      request.headers.authorization === 'Bearer owner'
+        ? { subject: 'owner', role: 'owner' }
+        : null,
+  });
+
+  try {
+    const initialRes = await app.inject({ method: 'GET', url: '/api/public/site-maintenance' });
+    assert.equal(initialRes.statusCode, 200);
+    assert.equal(initialRes.json().data.enabled, false);
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: '/admin/settings',
+      headers: { authorization: 'Bearer owner', origin: 'http://localhost:3000' },
+      payload: {
+        salesMaintenance: false,
+        websiteMaintenance: {
+          enabled: true,
+          title: 'Bảo trì hệ thống 30 phút',
+          message: 'Vui lòng quay lại sau.',
+          expectedEndAt: '2026-12-08T18:00:00.000Z',
+        },
+      },
+    });
+    assert.equal(patchRes.statusCode, 200);
+    assert.equal(patchRes.json().data.values.websiteMaintenance.enabled, true);
+
+    const activeRes = await app.inject({ method: 'GET', url: '/api/public/site-maintenance' });
+    assert.equal(activeRes.statusCode, 200);
+    assert.equal(activeRes.json().data.enabled, true);
+    assert.equal(activeRes.json().data.title, 'Bảo trì hệ thống 30 phút');
+
+    const blockedQuote = await app.inject({
+      method: 'POST',
+      url: '/checkout/quote',
+      payload: { items: [] },
+    });
+    assert.equal(blockedQuote.statusCode, 503);
+    assert.equal(blockedQuote.json().error.code, 'WEBSITE_MAINTENANCE');
+  } finally {
+    await app.close();
+  }
+});

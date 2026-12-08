@@ -22,8 +22,27 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
           supportUrl: SUPPLIER_BALANCE_SUPPORT_URL,
         }
       : null;
+  async function rejectIfWebsiteMaintenance(request: FastifyRequest, reply: FastifyReply) {
+    if (!options.readWebsiteMaintenance) return false;
+    try {
+      const state = await options.readWebsiteMaintenance();
+      if (!state.enabled) return false;
+      reply.code(503).send({
+        error: {
+          code: 'WEBSITE_MAINTENANCE',
+          message: state.message,
+          expectedEndAt: state.expectedEndAt,
+        },
+        requestId: request.id,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
   app.post('/checkout/quote', async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header('Cache-Control', 'no-store, private');
+    if (await rejectIfWebsiteMaintenance(request, reply)) return reply;
     if (!options.payments?.publicWebsiteCheckoutEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const identity = await requireWebsiteCustomer(options, request, reply);
@@ -67,6 +86,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
   });
   app.post('/checkout', async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header('Cache-Control', 'no-store, private');
+    if (await rejectIfWebsiteMaintenance(request, reply)) return reply;
     if (!options.payments?.publicWebsiteCheckoutEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const parsed = publicCheckoutBody.safeParse(request.body);

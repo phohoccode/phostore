@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  AdminSettingsDto,
-  CatalogSupplierId,
-  SupplierSalesControlDto,
-  SupplierSyncStatusDto,
-  VuaviaSalesApproval,
+import {
+  DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+  DEFAULT_WEBSITE_MAINTENANCE_TITLE,
+  type AdminSettingsDto,
+  type CatalogSupplierId,
+  type SupplierSalesControlDto,
+  type SupplierSyncStatusDto,
+  type VuaviaSalesApproval,
+  type WebsiteMaintenanceConfigDto,
+  type WebsiteMaintenancePatch,
 } from '@sumistore/contracts';
 import { useAdminBadges } from './admin-badges-context';
 import { friendlyError } from './admin-feedback';
@@ -16,11 +20,19 @@ import { broadcastSupplierSalesChanged } from './query-cache';
 
 export type EditableSettings = {
   salesMaintenance: boolean;
+  websiteMaintenance?: WebsiteMaintenancePatch;
   catalogSyncIntervalSeconds: number;
   supplierSyncIntervals: Partial<Record<CatalogSupplierId, number>>;
   paymentEnabled: boolean;
   purchaseEnabled: boolean;
   botPollingEnabled: boolean;
+};
+
+const DEFAULT_WEBSITE_MAINTENANCE: WebsiteMaintenanceConfigDto = {
+  enabled: false,
+  title: DEFAULT_WEBSITE_MAINTENANCE_TITLE,
+  message: DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+  expectedEndAt: null,
 };
 
 export type OperationControlItem = {
@@ -128,6 +140,9 @@ export function useAdminSettingsController() {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
   const [salesMaintenance, setSalesMaintenance] = useState(false);
+  const [websiteMaintenance, setWebsiteMaintenance] = useState<WebsiteMaintenanceConfigDto>(
+    DEFAULT_WEBSITE_MAINTENANCE,
+  );
   const [catalogInterval, setCatalogInterval] = useState(0);
   const [supplierIntervals, setSupplierIntervals] = useState<
     Partial<Record<CatalogSupplierId, number>>
@@ -163,6 +178,7 @@ export function useAdminSettingsController() {
     const values = dto.values;
     if (!values) return;
     setSalesMaintenance(values.salesMaintenance);
+    setWebsiteMaintenance(values.websiteMaintenance ?? DEFAULT_WEBSITE_MAINTENANCE);
     setCatalogInterval(values.catalogSyncIntervalSeconds);
     setSupplierIntervals({
       sumistore: values.catalogSyncIntervalSeconds,
@@ -230,12 +246,24 @@ export function useAdminSettingsController() {
     if (saveLock.current) return;
     const previous: EditableSettings = {
       salesMaintenance,
+      websiteMaintenance: { ...websiteMaintenance },
       catalogSyncIntervalSeconds: catalogInterval,
       supplierSyncIntervals: { ...supplierIntervals },
       paymentEnabled,
       purchaseEnabled,
       botPollingEnabled,
     };
+    const nextWebsiteMaintenance: WebsiteMaintenanceConfigDto = patch.websiteMaintenance
+      ? {
+          enabled: patch.websiteMaintenance.enabled,
+          title: patch.websiteMaintenance.title ?? websiteMaintenance.title,
+          message: patch.websiteMaintenance.message ?? websiteMaintenance.message,
+          expectedEndAt:
+            patch.websiteMaintenance.expectedEndAt !== undefined
+              ? patch.websiteMaintenance.expectedEndAt
+              : websiteMaintenance.expectedEndAt,
+        }
+      : websiteMaintenance;
     const next: EditableSettings = {
       ...previous,
       ...patch,
@@ -250,6 +278,7 @@ export function useAdminSettingsController() {
     saveLock.current = true;
     setIsSaving(true);
     setSalesMaintenance(next.salesMaintenance);
+    setWebsiteMaintenance(nextWebsiteMaintenance);
     setCatalogInterval(next.catalogSyncIntervalSeconds);
     setSupplierIntervals(next.supplierSyncIntervals);
     setPaymentEnabled(next.paymentEnabled);
@@ -273,6 +302,10 @@ export function useAdminSettingsController() {
       }
     } catch (err) {
       setSalesMaintenance(previous.salesMaintenance);
+      setWebsiteMaintenance(
+        (previous.websiteMaintenance as WebsiteMaintenanceConfigDto | undefined) ??
+          DEFAULT_WEBSITE_MAINTENANCE,
+      );
       setCatalogInterval(previous.catalogSyncIntervalSeconds);
       setSupplierIntervals(previous.supplierSyncIntervals);
       setPaymentEnabled(previous.paymentEnabled);
@@ -412,6 +445,7 @@ export function useAdminSettingsController() {
     error,
     settings,
     flags,
+    websiteMaintenance,
     isSaving,
     supplierIntervals,
     supplierSales,

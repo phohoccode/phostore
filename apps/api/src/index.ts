@@ -176,6 +176,7 @@ const app = createApi({
     : {}),
   adminSettings: settings.read,
   updateAdminSettings: settings.update,
+  readWebsiteMaintenance: settings.readPublicWebsiteMaintenance,
   ...(payments ? { payments } : {}),
   catalog: catalog
     ? {

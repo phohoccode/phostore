@@ -59,3 +59,45 @@ test('dispatchSettingsMutation forwards 1-30m and off intervals per supplier and
     requestId: 'req-settings-test',
   });
 });
+
+test('dispatchSettingsMutation validates websiteMaintenance payload', async () => {
+  const captured: unknown[] = [];
+  const valid = await dispatchSettingsMutation(
+    ctx(
+      {
+        salesMaintenance: false,
+        websiteMaintenance: {
+          enabled: true,
+          title: 'Bảo trì nâng cấp',
+          message: 'Hệ thống sẽ mở lại sau ít phút.',
+          expectedEndAt: '2026-12-08T18:00:00.000Z',
+        },
+      },
+      captured,
+    ) as never,
+  );
+  assert.equal(valid?.status, 200);
+  assert.equal(captured.length, 1);
+
+  const badTitle = await dispatchSettingsMutation(
+    ctx(
+      {
+        salesMaintenance: false,
+        websiteMaintenance: { enabled: true, title: 'x'.repeat(121) },
+      },
+      captured,
+    ) as never,
+  );
+  assert.equal(badTitle?.status, 400);
+
+  const badDate = await dispatchSettingsMutation(
+    ctx(
+      {
+        salesMaintenance: false,
+        websiteMaintenance: { enabled: true, expectedEndAt: 'not-a-date' },
+      },
+      captured,
+    ) as never,
+  );
+  assert.equal(badDate?.status, 400);
+});

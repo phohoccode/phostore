@@ -16,7 +16,11 @@ import {
 } from '@sumistore/config';
 import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import type { AdminReadRepository } from './admin-read-model.js';
-import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
+import type {
+  AdminSettingsDto,
+  AdminSettingsPatch,
+  PublicWebsiteMaintenanceDto,
+} from '@sumistore/contracts';
 import type { OrderResolutionService } from './order-resolution.js';
 import type {
   CanbosoReadService,
@@ -66,6 +70,7 @@ export type ApiOptions = {
   adminRead?: AdminReadRepository;
   adminSettings?: () => AdminSettingsDto | Promise<AdminSettingsDto>;
   updateAdminSettings?: (patch: AdminSettingsPatch, subject: string) => Promise<AdminSettingsDto>;
+  readWebsiteMaintenance?: () => Promise<PublicWebsiteMaintenanceDto>;
   orderResolution?: OrderResolutionService;
   /** Reuse the canonical runtime pool; the API must not silently create a second DB target. */
   databasePool?: Pick<Pool, 'query' | 'connect'>;

@@ -1,12 +1,17 @@
 import type { Pool } from '@sumistore/database';
 import type { AppEnv } from '@sumistore/config';
 import {
+  DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+  DEFAULT_WEBSITE_MAINTENANCE_TITLE,
   SUPPLIER_SYNC_INTERVAL_SECONDS,
   type AdminSettingsDto,
   type AdminSettingsPatch,
   type CatalogSchedulerDto,
   type CatalogSupplierId,
+  type PublicWebsiteMaintenanceDto,
   type SupplierSyncStatusDto,
+  type WebsiteMaintenanceConfigDto,
+  type WebsiteMaintenancePatch,
 } from '@sumistore/contracts';
 
 const VALID_SYNC_INTERVALS = new Set<number>(SUPPLIER_SYNC_INTERVAL_SECONDS);
@@ -25,13 +30,100 @@ function validSyncInterval(value: unknown): number | undefined {
     : undefined;
 }
 
+const MAX_MAINTENANCE_TITLE_LEN = 120;
+const MAX_MAINTENANCE_MESSAGE_LEN = 600;
+const PUBLIC_MAINTENANCE_CACHE_TTL_MS = 5_000;
+
+function normalizeExpectedEndAt(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  if (!Number.isFinite(parsed)) return undefined;
+  return new Date(parsed).toISOString();
+}
+
+export function normalizeWebsiteMaintenanceRow(raw: unknown): WebsiteMaintenanceConfigDto {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const title =
+    typeof obj.title === 'string' && obj.title.trim().length > 0
+      ? obj.title.trim().slice(0, MAX_MAINTENANCE_TITLE_LEN)
+      : DEFAULT_WEBSITE_MAINTENANCE_TITLE;
+  const message =
+    typeof obj.message === 'string' && obj.message.trim().length > 0
+      ? obj.message.trim().slice(0, MAX_MAINTENANCE_MESSAGE_LEN)
+      : DEFAULT_WEBSITE_MAINTENANCE_MESSAGE;
+  const expectedEndAt = normalizeExpectedEndAt(obj.expectedEndAt) ?? null;
+  return {
+    enabled: Boolean(obj.enabled),
+    title,
+    message,
+    expectedEndAt,
+  };
+}
+
+function validateWebsiteMaintenancePatch(
+  patch: WebsiteMaintenancePatch,
+): WebsiteMaintenanceConfigDto | null {
+  if (typeof patch.enabled !== 'boolean') return null;
+  const rawTitle = patch.title === undefined ? DEFAULT_WEBSITE_MAINTENANCE_TITLE : patch.title.trim();
+  const rawMessage =
+    patch.message === undefined ? DEFAULT_WEBSITE_MAINTENANCE_MESSAGE : patch.message.trim();
+  if (rawTitle.length > MAX_MAINTENANCE_TITLE_LEN || rawMessage.length > MAX_MAINTENANCE_MESSAGE_LEN) {
+    return null;
+  }
+  const normalizedEnd = normalizeExpectedEndAt(patch.expectedEndAt);
+  if (patch.expectedEndAt !== undefined && normalizedEnd === undefined) {
+    return null;
+  }
+  return {
+    enabled: patch.enabled,
+    title: rawTitle || DEFAULT_WEBSITE_MAINTENANCE_TITLE,
+    message: rawMessage || DEFAULT_WEBSITE_MAINTENANCE_MESSAGE,
+    expectedEndAt: normalizedEnd ?? null,
+  };
+}
+
 export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
+  let publicMaintenanceCache: { data: PublicWebsiteMaintenanceDto; expiresAt: number } | null = null;
+
+  async function readPublicWebsiteMaintenance(): Promise<PublicWebsiteMaintenanceDto> {
+    if (publicMaintenanceCache && Date.now() < publicMaintenanceCache.expiresAt) {
+      return publicMaintenanceCache.data;
+    }
+    if (!pool) {
+      return {
+        ...normalizeWebsiteMaintenanceRow(null),
+        updatedAt: null,
+      };
+    }
+    const res = await pool.query(
+      `SELECT value, updated_at FROM settings WHERE key = 'website_maintenance' LIMIT 1`,
+    );
+    const row = res.rows[0] as { value: unknown; updated_at: Date | string } | undefined;
+    const data: PublicWebsiteMaintenanceDto = {
+      ...normalizeWebsiteMaintenanceRow(row?.value),
+      updatedAt: row?.updated_at ? new Date(row.updated_at).toISOString() : null,
+    };
+    publicMaintenanceCache = {
+      data,
+      expiresAt: Date.now() + PUBLIC_MAINTENANCE_CACHE_TTL_MS,
+    };
+    return data;
+  }
+
+  function invalidatePublicWebsiteMaintenanceCache() {
+    publicMaintenanceCache = null;
+  }
+
   async function read(): Promise<AdminSettingsDto> {
     if (!pool) return { available: false, values: null, updatedAt: null };
     const [settingsRes, readStateRes] = await Promise.all([
       pool.query(
         `SELECT key,value,updated_at FROM settings
-         WHERE key IN ('sales_maintenance','catalog_sync_interval_seconds','catalog_sync_scheduler','supplier_sync_intervals','payment_runtime_enabled','purchase_runtime_enabled','bot_polling_enabled')`,
+         WHERE key IN ('sales_maintenance','website_maintenance','catalog_sync_interval_seconds','catalog_sync_scheduler','supplier_sync_intervals','payment_runtime_enabled','purchase_runtime_enabled','bot_polling_enabled')`,
       ),
       pool.query(
         `SELECT supplier_id,fetched_at,last_attempt_at,error_code
@@ -41,6 +133,8 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
     ]);
     const rows = settingsRes.rows;
     const maintenance = rows.find((row) => row.key === 'sales_maintenance');
+    const websiteMaintenanceRow = rows.find((row) => row.key === 'website_maintenance');
+    const websiteMaintenance = normalizeWebsiteMaintenanceRow(websiteMaintenanceRow?.value);
     const interval = rows.find((row) => row.key === 'catalog_sync_interval_seconds');
     const supplierIntervalsRow = rows.find((row) => row.key === 'supplier_sync_intervals');
     const paymentOverride = rows.find((row) => row.key === 'payment_runtime_enabled');
@@ -162,6 +256,7 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
       values: {
         integrationMode: env.INTEGRATION_MODE,
         salesMaintenance: maintenance ? Boolean(maintenance.value.enabled) : env.SALES_MAINTENANCE,
+        websiteMaintenance,
         paymentRuntimeMode: paymentEnabled ? env.PAYMENT_RUNTIME_MODE : 'disabled',
         purchaseRuntimeMode: purchaseEnabled ? env.PURCHASE_RUNTIME_MODE : 'disabled',
         botPollingEnabled,
@@ -197,6 +292,13 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
       }
     }
 
+    let normalizedWebsiteMaintenance: WebsiteMaintenanceConfigDto | undefined;
+    if (patch.websiteMaintenance !== undefined) {
+      const validated = validateWebsiteMaintenancePatch(patch.websiteMaintenance);
+      if (!validated) throw new Error('INVALID_SETTINGS_PATCH');
+      normalizedWebsiteMaintenance = validated;
+    }
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -211,6 +313,12 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
         "INSERT INTO settings(key,value,updated_by) VALUES('sales_maintenance',jsonb_build_object('enabled',$1::boolean),$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
         [patch.salesMaintenance, actor.id],
       );
+      if (normalizedWebsiteMaintenance !== undefined) {
+        await client.query(
+          "INSERT INTO settings(key,value,updated_by) VALUES('website_maintenance',$1::jsonb,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
+          [JSON.stringify(normalizedWebsiteMaintenance), actor.id],
+        );
+      }
       if (sumistoreInterval !== undefined)
         await client.query(
           "INSERT INTO settings(key,value,updated_by) VALUES('catalog_sync_interval_seconds',jsonb_build_object('seconds',$1::integer),$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
@@ -272,10 +380,19 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
             ...(patch.botPollingEnabled === undefined
               ? {}
               : { botPollingEnabled: patch.botPollingEnabled }),
+            ...(normalizedWebsiteMaintenance === undefined
+              ? {}
+              : {
+                  websiteMaintenanceEnabled: normalizedWebsiteMaintenance.enabled,
+                  websiteMaintenanceExpectedEndAt: normalizedWebsiteMaintenance.expectedEndAt,
+                }),
           }),
         ],
       );
       await client.query('COMMIT');
+      if (normalizedWebsiteMaintenance !== undefined) {
+        invalidatePublicWebsiteMaintenanceCache();
+      }
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -284,5 +401,10 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
     }
     return read();
   }
-  return { read, update };
+  return {
+    read,
+    update,
+    readPublicWebsiteMaintenance,
+    invalidatePublicWebsiteMaintenanceCache,
+  };
 }
